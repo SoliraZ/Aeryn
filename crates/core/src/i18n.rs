@@ -9,9 +9,9 @@
 //! commas between them. They are understood next to the English ones.
 //!
 //! `build.rs` packs the files. A language that is not in use costs a few kilobytes of the program and no memory.
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 /// What the user's setting says to follow the system.
 pub const AUTO: &str = "auto";
@@ -465,11 +465,20 @@ pub fn together(s: String) -> String {
 }
 
 pub fn tr(en: &'static str) -> &'static str {
-    current().texts().one.get(en).copied().unwrap_or(en)
+    branded(current().texts().one.get(en).copied().unwrap_or(en))
+}
+/// The texts and their translations are those of Smooth, which this program is made from, so that they stay easy to take
+/// over. Its name is replaced on the way out. A text that has to say "Smooth", such as a credit, must not go through `tr`.
+fn branded(s: &'static str) -> &'static str {
+    static DONE: Mutex<BTreeMap<&str, &str>> = Mutex::new(BTreeMap::new());
+    if !s.contains("Smooth") {
+        return s;
+    }
+    DONE.lock().unwrap_or_else(|e| e.into_inner()).entry(s).or_insert_with(|| s.replace("Smooth", crate::APP).leak())
 }
 /// The English text behind one that `tr` gave out, or nothing if it is English already.
 pub fn english(shown: &str) -> Option<&'static str> {
-    current().texts().one.iter().find(|(_, t)| **t == shown).map(|(en, _)| *en)
+    current().texts().one.iter().find(|(_, t)| branded(t) == shown).map(|(en, _)| *en)
 }
 /// Whether every language other than English has this text.
 pub fn known(en: &str) -> bool {
@@ -581,6 +590,12 @@ mod tests {
         LOCK.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    #[test]
+    fn says_the_name_of_this_program() {
+        assert_eq!(branded("Update Smooth"), "Update Aeryn");
+        assert_eq!(branded("Smooth {} is here"), "Aeryn {} is here");
+        assert_eq!(branded("Settings"), "Settings");
+    }
     #[test]
     fn rules_of_numbers() {
         let of = |r: Rule| [0, 1, 2, 3, 5, 11, 12, 19, 20, 21, 22, 101, 102, 111, 120].map(|n| r.form(n));
