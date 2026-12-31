@@ -1359,6 +1359,9 @@ fn privacy(l: &mut List) {
     l.button(tr("Settings from a file"), tr("Takes the place of what is set now"), tr("Load…"), Act::LoadSettings);
 }
 
+/// What Aeryn is made from.
+const SMOOTH: &str = "https://github.com/fursonek/smooth";
+
 fn about(l: &mut List) {
     let st = l.ui.st;
     let cfg = &st.cfg;
@@ -1376,6 +1379,8 @@ fn about(l: &mut List) {
     }
     l.toggle(tr("Look for new versions"), tr("Asks GitHub a few times a day; nothing is installed by itself"), cfg.general.updates, |c| c.general.updates ^= true);
     l.note(tr("Free software under the GPL 3.0 licence. An independent project, not connected with Microsoft."));
+    // Not through `tr`, which would put our own name where Smooth is meant.
+    l.button("Modified version of Smooth", "github.com/fursonek/smooth · changed since December 2026", tr("Open"), Act::Url(SMOOTH.into()));
     l.button(tr("Quit"), tr("The Windows taskbar comes back at once"), tr("Quit"), Act::Quit);
 }
 
