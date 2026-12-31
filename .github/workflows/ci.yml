@@ -16,6 +16,12 @@ env:
   RUSTFLAGS: -Dwarnings -Ctarget-feature=+crt-static
 
 jobs:
+  deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+
   check:
     runs-on: windows-latest
     steps:
