@@ -1,0 +1,19 @@
+# Checked in CI by cargo-deny: known vulnerabilities, licences and where the libraries come from.
+
+[graph]
+targets = ["x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc"]
+
+[advisories]
+version = 2
+
+[licenses]
+version = 2
+# Each of these can be part of a program under GPL-3.0.
+allow = ["GPL-3.0-only", "MIT", "Apache-2.0", "Zlib", "Unicode-3.0"]
+
+[bans]
+multiple-versions = "warn"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
