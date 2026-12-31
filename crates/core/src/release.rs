@@ -34,7 +34,7 @@ impl fmt::Display for Version {
 
 /// What a copy answers to `--version`. Updating asks the new file this before it takes the old one's place.
 pub fn answer_to_version(v: Version) -> String {
-    format!("Aeryn {v}")
+    format!("{} {v}", crate::APP)
 }
 
 #[derive(Clone, Debug, PartialEq)]

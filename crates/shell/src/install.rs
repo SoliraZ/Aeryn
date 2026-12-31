@@ -10,7 +10,7 @@ use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
-use windows::core::{w, Error, HSTRING};
+use windows::core::{Error, HSTRING};
 use windows::Win32::Foundation::E_FAIL;
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
 use windows::Win32::System::Registry::HKEY_CURRENT_USER;
@@ -22,7 +22,8 @@ type Done = windows::core::Result<()>;
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 /// Task Manager's switch for it.
 const APPROVED: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
-const REMOVE: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Smooth";
+const REMOVE: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Aeryn";
+const EXE: &str = "aeryn.exe";
 
 fn exe() -> PathBuf {
     std::env::current_exe().unwrap_or_default()
@@ -61,10 +62,10 @@ fn folder(var: &str, rest: &str) -> PathBuf {
     PathBuf::from(std::env::var_os(var).unwrap_or_default()).join(rest)
 }
 fn home() -> PathBuf {
-    folder("LOCALAPPDATA", r"Programs\Smooth")
+    folder("LOCALAPPDATA", r"Programs\Aeryn")
 }
 fn shortcut() -> PathBuf {
-    folder("APPDATA", r"Microsoft\Windows\Start Menu\Programs\Smooth.lnk")
+    folder("APPDATA", r"Microsoft\Windows\Start Menu\Programs\Aeryn.lnk")
 }
 
 /// Ask the running copy to leave, and wait until its file is free.
@@ -81,7 +82,7 @@ fn stop(file: &Path) -> Done {
 
 /// Whether this is the installed copy, and not one that runs from where it was downloaded to.
 pub fn installed() -> bool {
-    exe() == home().join("smooth.exe")
+    exe() == home().join(EXE)
 }
 /// Install from inside the running program. A second process does it, as this one has to leave for the installed copy.
 pub fn begin() -> Done {
@@ -91,7 +92,7 @@ pub fn begin() -> Done {
 pub fn install() -> Done {
     // Shortcuts are written by a COM object.
     unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()? };
-    let (from, to) = (exe(), home().join("smooth.exe"));
+    let (from, to) = (exe(), home().join(EXE));
     if from != to {
         stop(&to)?;
         std::fs::create_dir_all(home()).map_err(wrong)?;
@@ -103,7 +104,7 @@ pub fn install() -> Done {
     for (k, v) in [
         ("DisplayName", APP),
         ("DisplayVersion", env!("CARGO_PKG_VERSION")),
-        ("Publisher", env!("CARGO_PKG_AUTHORS")),
+        ("Publisher", "Aeryn contributors"),
         ("DisplayIcon", &path),
         ("InstallLocation", &home().to_string_lossy()),
         ("UninstallString", &format!("\"{path}\" --uninstall")),
@@ -127,7 +128,7 @@ pub fn install() -> Done {
 
 /// After an update: *Installed apps* in Windows should show the version that is there now.
 pub fn refresh() {
-    let to = home().join("smooth.exe");
+    let to = home().join(EXE);
     if exe() != to || util::reg_text(HKEY_CURRENT_USER, REMOVE, "DisplayVersion").is_none() {
         return;
     }
@@ -142,11 +143,12 @@ pub fn uninstall() -> Done {
     if ask(tr("Remove Smooth from this computer?"), MB_YESNO | MB_ICONQUESTION) != IDYES {
         return Ok(());
     }
-    let to = home().join("smooth.exe");
+    let to = home().join(EXE);
     call(Call::Quit);
     std::thread::sleep(Duration::from_millis(1500));
     taskbar::restore();
-    if claude_undo().is_ok() {
+    // While Smooth runs us as the line it found, the user's own could not be given back: keep what remembers it.
+    if claude_undo().is_ok() && !calls_us(line_kept_by_smooth().as_deref()) {
         // Both were only there to give the status line back.
         for f in [earlier_line(), before_us(&claude_settings())] {
             let _ = std::fs::remove_file(f);
@@ -157,7 +159,7 @@ pub fn uninstall() -> Done {
     crate::update::clean_beside(&to);
     util::reg_delete_tree(HKEY_CURRENT_USER, REMOVE);
     // A folder chosen by a variable may hold more than our files.
-    let ours = std::env::var_os("SMOOTH_HOME").is_none() && util::data_dir().exists();
+    let ours = std::env::var_os("AERYN_HOME").is_none() && util::data_dir().exists();
     if ours && ask(tr("Delete your settings, notes and lists too?"), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES {
         let _ = std::fs::remove_dir_all(util::data_dir());
     } else if ours {
@@ -177,18 +179,36 @@ pub fn uninstall() -> Done {
 }
 
 pub fn failed(e: &Error) {
-    if std::env::var_os("SMOOTH_TEST").is_some() {
+    if std::env::var_os("AERYN_TEST").is_some() {
         return eprintln!("{e}");
     }
     unsafe {
-        MessageBoxW(None, &HSTRING::from(e.message()), w!("Smooth"), MB_OK | MB_ICONERROR);
+        MessageBoxW(None, &HSTRING::from(e.message()), &HSTRING::from(APP), MB_OK | MB_ICONERROR);
     }
 }
 
 // Claude Code tells its status line command how much of the limits is used. Being that command
 // is the documented way to know, and needs no access to the user's account.
 
-const FLAG: &str = "--claude-statusline";
+/// Not the flag of Smooth: its status line is then one the user had before, which keeps working and comes back.
+const FLAG: &str = "--aeryn-statusline";
+/// Set while the earlier line runs. Smooth and Aeryn may each keep the other one as that line, and would then call
+/// each other without end.
+const RUNNING: &str = "AERYN_STATUSLINE";
+const SMOOTH_FLAG: &str = "--claude-statusline";
+
+/// Smooth keeps the line it found. Is that one of ours, so that it goes on running us?
+fn calls_us(kept_by_smooth: Option<&str>) -> bool {
+    kept_by_smooth.is_some_and(|l| l.contains(FLAG))
+}
+/// Whether the line found now is the one to keep as the user's own. Not ours, and not Smooth's while it only leads
+/// back to us: the user's line is then the one we already keep.
+fn worth_keeping(found: &str, kept_by_smooth: Option<&str>) -> bool {
+    !found.contains(FLAG) && !(found.contains(SMOOTH_FLAG) && calls_us(kept_by_smooth))
+}
+fn line_kept_by_smooth() -> Option<String> {
+    std::fs::read_to_string(util::smooth_dir().join("claude-line.txt")).ok()
+}
 
 fn claude_settings() -> PathBuf {
     std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from).unwrap_or_else(|| folder("USERPROFILE", ".claude")).join("settings.json")
@@ -199,9 +219,9 @@ fn claude_account() -> String {
     let dir = std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from).filter(|d| *d != usual);
     dir.map_or(String::new(), |d| smooth_core::usage::claude_account(&d.to_string_lossy()))
 }
-/// How the settings of Claude Code were before Smooth first changed them.
+/// How the settings of Claude Code were before Aeryn first changed them.
 fn before_us(settings: &Path) -> PathBuf {
-    settings.with_extension("json.before-smooth")
+    settings.with_extension("json.before-aeryn")
 }
 /// The status line the user had before, which keeps working.
 fn earlier_line() -> PathBuf {
@@ -227,11 +247,11 @@ fn write_settings(m: serde_json::Map<String, serde_json::Value>) -> Result<(), S
 fn line_of(m: &serde_json::Map<String, serde_json::Value>) -> Option<&str> {
     m.get("statusLine")?.get("command")?.as_str()
 }
-/// Connected, and to a copy of Smooth that is still there: whoever moves or deletes it can connect again.
+/// Connected, and to a copy of Aeryn that is still there: whoever moves or deletes it can connect again.
 pub fn claude_ready() -> bool {
     read_settings().is_ok_and(|m| line_of(&m).is_some_and(|l| l.contains(FLAG) && copy(l).is_none_or(|p| p.is_file())))
 }
-/// Which copy of Smooth a status line runs. `None` if that is not plain to see: whoever has put a command of their own around it knows better.
+/// Which copy of Aeryn a status line runs. `None` if that is not plain to see: whoever has put a command of their own around it knows better.
 fn copy(line: &str) -> Option<&Path> {
     let before = line.split_once(FLAG)?.0.trim();
     let p = before.strip_prefix('"').and_then(|p| p.strip_suffix('"')).unwrap_or(before);
@@ -245,7 +265,7 @@ pub fn claude_setup() -> Result<(), String> {
         return Err(tr("Claude Code was not found on this computer").into());
     }
     match line_of(&m) {
-        Some(c) if c.contains(FLAG) => {}
+        Some(c) if !worth_keeping(c, line_kept_by_smooth().as_deref()) => {}
         Some(c) => write_atomic(&earlier_line(), c.as_bytes()).map_err(|e| e.to_string())?,
         None => {
             let _ = std::fs::remove_file(earlier_line());
@@ -303,11 +323,12 @@ pub fn claude_line() {
     if let Some(note) = smooth_core::usage::claude_note(&std::fs::read_to_string(&file).unwrap_or_default(), &json) {
         let _ = write_atomic(&file, note.as_bytes());
     }
-    if let Ok(line) = std::fs::read_to_string(earlier_line()) {
+    let earlier = std::env::var_os(RUNNING).is_none().then(|| std::fs::read_to_string(earlier_line()).ok()).flatten();
+    if let Some(line) = earlier {
         let bash = (std::env::var_os("MSYSTEM").is_some() || std::env::var_os("SHELL").is_some()).then(git_bash).flatten();
         let args = if bash.is_some() { &["-c"][..] } else { &["-NoProfile", "-Command"][..] };
         let mut c = Command::new(bash.unwrap_or_else(|| util::system(r"WindowsPowerShell\v1.0\powershell.exe").into()));
-        c.args(args).arg(line).stdin(Stdio::piped()).creation_flags(CREATE_NO_WINDOW.0);
+        c.args(args).arg(line).env(RUNNING, "1").stdin(Stdio::piped()).creation_flags(CREATE_NO_WINDOW.0);
         if let Ok(mut p) = c.spawn() {
             if let Some(mut i) = p.stdin.take() {
                 let _ = i.write_all(json.as_bytes());
@@ -328,27 +349,46 @@ pub fn claude_line() {
 
 #[cfg(test)]
 mod tests {
-    use super::{copy, starts};
+    use super::{calls_us, copy, starts, worth_keeping};
     use std::path::Path;
 
     #[test]
     fn notices_that_the_copy_to_start_is_gone() {
         let here = std::env::current_exe().unwrap().display().to_string();
         assert!(starts(&format!("\"{here}\"")) && starts(&here) && starts(&format!("\"{here}\" --later")));
-        for gone in [format!("\"{here}.gone.exe\""), String::new(), r#""C:\Nowhere\smooth.exe"#.into()] {
+        for gone in [format!("\"{here}.gone.exe\""), String::new(), r#""C:\Nowhere\aeryn.exe"#.into()] {
             assert!(!starts(&gone), "{gone}");
         }
     }
     #[test]
+    fn keeps_the_users_line_when_smooth_was_connected_after() {
+        let (ours, smooths) = ("C:/Apps/aeryn.exe --aeryn-statusline", "C:/Apps/smooth.exe --claude-statusline");
+        // Connecting again must not replace the user's line by the one of Smooth, which leads back here.
+        assert!(!worth_keeping(smooths, Some(ours)));
+        // And removing us must not forget it.
+        assert!(calls_us(Some(ours)));
+    }
+    #[test]
+    fn keeps_the_line_it_finds_otherwise() {
+        let smooths = "C:/Apps/smooth.exe --claude-statusline";
+        assert!(worth_keeping("ccusage statusline", None));
+        // Smooth was there first: its line is the one to go on running.
+        assert!(worth_keeping(smooths, Some("ccusage statusline")) && worth_keeping(smooths, None));
+        assert!(!worth_keeping("C:/Apps/aeryn.exe --aeryn-statusline", None));
+        assert!(!calls_us(Some("ccusage statusline")) && !calls_us(None));
+    }
+    #[test]
     fn knows_which_copy_a_status_line_runs() {
-        assert_eq!(copy("C:/Apps/smooth.exe --claude-statusline"), Some(Path::new("C:/Apps/smooth.exe")));
-        assert_eq!(copy("\"C:/My Apps/smooth.exe\" --claude-statusline"), Some(Path::new("C:/My Apps/smooth.exe")));
+        assert_eq!(copy("C:/Apps/aeryn.exe --aeryn-statusline"), Some(Path::new("C:/Apps/aeryn.exe")));
+        assert_eq!(copy("\"C:/My Apps/aeryn.exe\" --aeryn-statusline"), Some(Path::new("C:/My Apps/aeryn.exe")));
         for own in [
-            "bash -c 'C:/Apps/smooth.exe --claude-statusline | head -1'",
-            "& \"C:/Apps/smooth.exe\" --claude-statusline",
-            "C:/wrap.exe C:/Apps/smooth.exe --claude-statusline",
-            "~/smooth.exe --claude-statusline",
+            "bash -c 'C:/Apps/aeryn.exe --aeryn-statusline | head -1'",
+            "& \"C:/Apps/aeryn.exe\" --aeryn-statusline",
+            "C:/wrap.exe C:/Apps/aeryn.exe --aeryn-statusline",
+            "~/aeryn.exe --aeryn-statusline",
             "ccusage statusline",
+            // That one belongs to Smooth.
+            "C:/Apps/smooth.exe --claude-statusline",
         ] {
             assert_eq!(copy(own), None, "{own}");
         }

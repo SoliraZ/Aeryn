@@ -529,6 +529,8 @@ unsafe fn forward_appbar(w: WPARAM, c: &COPYDATASTRUCT) -> LRESULT {
 /// work at all, which some programs do not survive.
 const TASKS: PCWSTR = w!("TaskbandHWND");
 /// Where the one of Explorer is noted on its taskbar while ours takes its place.
+/// This and the class keep the names of Smooth: it is how the two recognise each other there. With names of its own,
+/// each would take the window of the other for Explorer's, and Explorer's would be lost.
 const REAL: PCWSTR = w!("Smooth.Tasks");
 /// The class of ours, and the window itself.
 const OURS: &str = "SmoothTasks";
@@ -1187,7 +1189,7 @@ mod tests {
             unsafe { DefWindowProcW(h, m, w, l) }
         }
         let h = unsafe {
-            let wc = WNDCLASSW { lpfnWndProc: Some(hear), lpszClassName: w!("SmoothTrayTest"), ..Default::default() };
+            let wc = WNDCLASSW { lpfnWndProc: Some(hear), lpszClassName: w!("AerynTrayTest"), ..Default::default() };
             RegisterClassW(&wc);
             CreateWindowExW(Default::default(), wc.lpszClassName, None, Default::default(), 0, 0, 0, 0, Some(HWND_MESSAGE), None, None, None).unwrap()
         };

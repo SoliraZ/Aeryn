@@ -167,7 +167,7 @@ pub fn finish(time: Duration) -> bool {
 }
 
 /// Kept on a taskbar that was made clear, so whoever puts it back knows, also another process. The value says what
-/// it was like.
+/// it was like. Named as Smooth names it, so each of the two knows what the other has done.
 const CLEAR: PCWSTR = w!("Smooth.Clear");
 const WAS_PLAIN: isize = 1;
 const WAS_LAYERED: isize = 2;
@@ -244,9 +244,16 @@ static RETURNED: AtomicBool = AtomicBool::new(true);
 pub fn hidden() -> bool {
     note().exists()
 }
+/// What to note of the taskbar before hiding it. If it already hides itself, Smooth may be why: its note then says
+/// what the user had.
+fn to_note(now: u32, of_smooth: Option<&str>) -> u32 {
+    let before = of_smooth.filter(|_| now & ABS_AUTOHIDE != 0).and_then(|t| t.trim().parse().ok());
+    before.unwrap_or(now)
+}
 pub fn hide() {
     ask(|| {
-        let state = (!hidden()).then(state);
+        let of_smooth = || std::fs::read_to_string(crate::util::smooth_dir().join("taskbar.txt")).ok();
+        let state = (!hidden()).then(|| to_note(state(), of_smooth().as_deref()));
         if state.is_some_and(|s| smooth_core::store::write_atomic(&note(), s.to_string().as_bytes()).is_err()) {
             return;
         }
@@ -450,10 +457,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn takes_over_from_smooth_without_losing_how_the_taskbar_was() {
+        // Smooth hides it and has noted that it stayed on top: that is what to give back.
+        assert_eq!(to_note(ABS_AUTOHIDE, Some("2")), 2);
+        // It is in view, so a note of Smooth is left over and says nothing.
+        assert_eq!(to_note(ABS_ALWAYSONTOP, Some("1")), ABS_ALWAYSONTOP);
+        // The user's own choice to hide it stays.
+        assert_eq!(to_note(ABS_AUTOHIDE, None), ABS_AUTOHIDE);
+        assert_eq!(to_note(ABS_AUTOHIDE, Some("?")), ABS_AUTOHIDE);
+    }
+
+    #[test]
     #[ignore = "shows the real desktop twice, run with Smooth replacing the taskbar"]
     fn show_desktop_minimizes_and_restores_a_window() {
         unsafe {
-            let h = CreateWindowExW(WS_EX_APPWINDOW, w!("STATIC"), w!("Smooth test"), WS_OVERLAPPEDWINDOW | WS_VISIBLE, 80, 80, 240, 100, None, None, None, None).unwrap();
+            let h = CreateWindowExW(WS_EX_APPWINDOW, w!("STATIC"), w!("Aeryn test"), WS_OVERLAPPEDWINDOW | WS_VISIBLE, 80, 80, 240, 100, None, None, None, None).unwrap();
             let settle = || {
                 let until = Instant::now() + Duration::from_millis(800);
                 while Instant::now() < until {

@@ -54,13 +54,22 @@ pub fn take(p: PWSTR) -> String {
     }
 }
 
-/// `%LOCALAPPDATA%\Smooth`, or `SMOOTH_HOME` for tests and portable use.
+/// `%LOCALAPPDATA%\Aeryn`, or `AERYN_HOME` for tests and portable use.
 pub fn data_dir() -> PathBuf {
-    if let Some(p) = std::env::var_os("SMOOTH_HOME") {
+    if let Some(p) = std::env::var_os("AERYN_HOME") {
         return p.into();
     }
     let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
     base.join(smooth_core::APP)
+}
+
+/// Where Smooth keeps its own. Only ever read, to get along with a copy of it on the same computer.
+pub fn smooth_dir() -> PathBuf {
+    if let Some(p) = std::env::var_os("SMOOTH_HOME") {
+        return p.into();
+    }
+    let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    base.join("Smooth")
 }
 
 pub fn now() -> i64 {
