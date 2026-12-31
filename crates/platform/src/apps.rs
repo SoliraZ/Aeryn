@@ -705,7 +705,7 @@ fn start_layout() -> Option<String> {
     let path = std::env::temp_dir().join(format!("smooth-{}-start.json", std::process::id()));
     let mut c = Command::new(crate::util::system(r"WindowsPowerShell\v1.0\powershell.exe"));
     // The path is not a part of the command, so nothing in it can be taken for one.
-    c.args(["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", "Export-StartLayout -Path $env:SMOOTH_LAYOUT"]).env("SMOOTH_LAYOUT", &path);
+    c.args(["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", "Export-StartLayout -Path $env:AERYN_LAYOUT"]).env("AERYN_LAYOUT", &path);
     let c = c.creation_flags(windows::Win32::System::Threading::CREATE_NO_WINDOW.0).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     let mut p = c.spawn().ok()?;
     for _ in 0..200 {
