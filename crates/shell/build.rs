@@ -2,8 +2,8 @@
 fn main() {
     println!("cargo:rerun-if-changed=res");
     let mut r = winresource::WindowsResource::new();
-    r.set_icon("res/smooth.ico")
-        .set_manifest_file("res/smooth.manifest")
+    r.set_icon("res/aeryn.ico")
+        .set_manifest_file("res/aeryn.manifest")
         .set("ProductName", "Aeryn")
         .set("FileDescription", "Aeryn")
         .set("CompanyName", "Aeryn contributors")
