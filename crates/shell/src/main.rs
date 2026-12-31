@@ -77,7 +77,7 @@ fn main() {
         }
         "--install" => end(install::install()),
         "--uninstall" => end(install::uninstall()),
-        "--claude-statusline" => install::claude_line(),
+        "--aeryn-statusline" => install::claude_line(),
         "--version" => println!("{}", smooth_core::release::answer_to_version(smooth_core::release::Version::own())),
         "--help" | "-h" | "/?" => println!("{HELP}"),
         other => {

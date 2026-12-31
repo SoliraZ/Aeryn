@@ -188,7 +188,11 @@ pub fn failed(e: &Error) {
 // Claude Code tells its status line command how much of the limits is used. Being that command
 // is the documented way to know, and needs no access to the user's account.
 
-const FLAG: &str = "--claude-statusline";
+/// Not the flag of Smooth: its status line is then one the user had before, which keeps working and comes back.
+const FLAG: &str = "--aeryn-statusline";
+/// Set while the earlier line runs. Smooth and Aeryn may each keep the other one as that line, and would then call
+/// each other without end.
+const RUNNING: &str = "AERYN_STATUSLINE";
 
 fn claude_settings() -> PathBuf {
     std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from).unwrap_or_else(|| folder("USERPROFILE", ".claude")).join("settings.json")
@@ -199,9 +203,9 @@ fn claude_account() -> String {
     let dir = std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from).filter(|d| *d != usual);
     dir.map_or(String::new(), |d| smooth_core::usage::claude_account(&d.to_string_lossy()))
 }
-/// How the settings of Claude Code were before Smooth first changed them.
+/// How the settings of Claude Code were before Aeryn first changed them.
 fn before_us(settings: &Path) -> PathBuf {
-    settings.with_extension("json.before-smooth")
+    settings.with_extension("json.before-aeryn")
 }
 /// The status line the user had before, which keeps working.
 fn earlier_line() -> PathBuf {
@@ -227,11 +231,11 @@ fn write_settings(m: serde_json::Map<String, serde_json::Value>) -> Result<(), S
 fn line_of(m: &serde_json::Map<String, serde_json::Value>) -> Option<&str> {
     m.get("statusLine")?.get("command")?.as_str()
 }
-/// Connected, and to a copy of Smooth that is still there: whoever moves or deletes it can connect again.
+/// Connected, and to a copy of Aeryn that is still there: whoever moves or deletes it can connect again.
 pub fn claude_ready() -> bool {
     read_settings().is_ok_and(|m| line_of(&m).is_some_and(|l| l.contains(FLAG) && copy(l).is_none_or(|p| p.is_file())))
 }
-/// Which copy of Smooth a status line runs. `None` if that is not plain to see: whoever has put a command of their own around it knows better.
+/// Which copy of Aeryn a status line runs. `None` if that is not plain to see: whoever has put a command of their own around it knows better.
 fn copy(line: &str) -> Option<&Path> {
     let before = line.split_once(FLAG)?.0.trim();
     let p = before.strip_prefix('"').and_then(|p| p.strip_suffix('"')).unwrap_or(before);
@@ -303,11 +307,12 @@ pub fn claude_line() {
     if let Some(note) = smooth_core::usage::claude_note(&std::fs::read_to_string(&file).unwrap_or_default(), &json) {
         let _ = write_atomic(&file, note.as_bytes());
     }
-    if let Ok(line) = std::fs::read_to_string(earlier_line()) {
+    let earlier = std::env::var_os(RUNNING).is_none().then(|| std::fs::read_to_string(earlier_line()).ok()).flatten();
+    if let Some(line) = earlier {
         let bash = (std::env::var_os("MSYSTEM").is_some() || std::env::var_os("SHELL").is_some()).then(git_bash).flatten();
         let args = if bash.is_some() { &["-c"][..] } else { &["-NoProfile", "-Command"][..] };
         let mut c = Command::new(bash.unwrap_or_else(|| util::system(r"WindowsPowerShell\v1.0\powershell.exe").into()));
-        c.args(args).arg(line).stdin(Stdio::piped()).creation_flags(CREATE_NO_WINDOW.0);
+        c.args(args).arg(line).env(RUNNING, "1").stdin(Stdio::piped()).creation_flags(CREATE_NO_WINDOW.0);
         if let Ok(mut p) = c.spawn() {
             if let Some(mut i) = p.stdin.take() {
                 let _ = i.write_all(json.as_bytes());
@@ -335,20 +340,22 @@ mod tests {
     fn notices_that_the_copy_to_start_is_gone() {
         let here = std::env::current_exe().unwrap().display().to_string();
         assert!(starts(&format!("\"{here}\"")) && starts(&here) && starts(&format!("\"{here}\" --later")));
-        for gone in [format!("\"{here}.gone.exe\""), String::new(), r#""C:\Nowhere\smooth.exe"#.into()] {
+        for gone in [format!("\"{here}.gone.exe\""), String::new(), r#""C:\Nowhere\aeryn.exe"#.into()] {
             assert!(!starts(&gone), "{gone}");
         }
     }
     #[test]
     fn knows_which_copy_a_status_line_runs() {
-        assert_eq!(copy("C:/Apps/smooth.exe --claude-statusline"), Some(Path::new("C:/Apps/smooth.exe")));
-        assert_eq!(copy("\"C:/My Apps/smooth.exe\" --claude-statusline"), Some(Path::new("C:/My Apps/smooth.exe")));
+        assert_eq!(copy("C:/Apps/aeryn.exe --aeryn-statusline"), Some(Path::new("C:/Apps/aeryn.exe")));
+        assert_eq!(copy("\"C:/My Apps/aeryn.exe\" --aeryn-statusline"), Some(Path::new("C:/My Apps/aeryn.exe")));
         for own in [
-            "bash -c 'C:/Apps/smooth.exe --claude-statusline | head -1'",
-            "& \"C:/Apps/smooth.exe\" --claude-statusline",
-            "C:/wrap.exe C:/Apps/smooth.exe --claude-statusline",
-            "~/smooth.exe --claude-statusline",
+            "bash -c 'C:/Apps/aeryn.exe --aeryn-statusline | head -1'",
+            "& \"C:/Apps/aeryn.exe\" --aeryn-statusline",
+            "C:/wrap.exe C:/Apps/aeryn.exe --aeryn-statusline",
+            "~/aeryn.exe --aeryn-statusline",
             "ccusage statusline",
+            // That one belongs to Smooth.
+            "C:/Apps/smooth.exe --claude-statusline",
         ] {
             assert_eq!(copy(own), None, "{own}");
         }
