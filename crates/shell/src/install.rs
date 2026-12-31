@@ -147,7 +147,8 @@ pub fn uninstall() -> Done {
     call(Call::Quit);
     std::thread::sleep(Duration::from_millis(1500));
     taskbar::restore();
-    if claude_undo().is_ok() {
+    // While Smooth runs us as the line it found, the user's own could not be given back: keep what remembers it.
+    if claude_undo().is_ok() && !calls_us(line_kept_by_smooth().as_deref()) {
         // Both were only there to give the status line back.
         for f in [earlier_line(), before_us(&claude_settings())] {
             let _ = std::fs::remove_file(f);
@@ -194,6 +195,20 @@ const FLAG: &str = "--aeryn-statusline";
 /// Set while the earlier line runs. Smooth and Aeryn may each keep the other one as that line, and would then call
 /// each other without end.
 const RUNNING: &str = "AERYN_STATUSLINE";
+const SMOOTH_FLAG: &str = "--claude-statusline";
+
+/// Smooth keeps the line it found. Is that one of ours, so that it goes on running us?
+fn calls_us(kept_by_smooth: Option<&str>) -> bool {
+    kept_by_smooth.is_some_and(|l| l.contains(FLAG))
+}
+/// Whether the line found now is the one to keep as the user's own. Not ours, and not Smooth's while it only leads
+/// back to us: the user's line is then the one we already keep.
+fn worth_keeping(found: &str, kept_by_smooth: Option<&str>) -> bool {
+    !found.contains(FLAG) && !(found.contains(SMOOTH_FLAG) && calls_us(kept_by_smooth))
+}
+fn line_kept_by_smooth() -> Option<String> {
+    std::fs::read_to_string(util::smooth_dir().join("claude-line.txt")).ok()
+}
 
 fn claude_settings() -> PathBuf {
     std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from).unwrap_or_else(|| folder("USERPROFILE", ".claude")).join("settings.json")
@@ -250,7 +265,7 @@ pub fn claude_setup() -> Result<(), String> {
         return Err(tr("Claude Code was not found on this computer").into());
     }
     match line_of(&m) {
-        Some(c) if c.contains(FLAG) => {}
+        Some(c) if !worth_keeping(c, line_kept_by_smooth().as_deref()) => {}
         Some(c) => write_atomic(&earlier_line(), c.as_bytes()).map_err(|e| e.to_string())?,
         None => {
             let _ = std::fs::remove_file(earlier_line());
@@ -334,7 +349,7 @@ pub fn claude_line() {
 
 #[cfg(test)]
 mod tests {
-    use super::{copy, starts};
+    use super::{calls_us, copy, starts, worth_keeping};
     use std::path::Path;
 
     #[test]
@@ -344,6 +359,23 @@ mod tests {
         for gone in [format!("\"{here}.gone.exe\""), String::new(), r#""C:\Nowhere\aeryn.exe"#.into()] {
             assert!(!starts(&gone), "{gone}");
         }
+    }
+    #[test]
+    fn keeps_the_users_line_when_smooth_was_connected_after() {
+        let (ours, smooths) = ("C:/Apps/aeryn.exe --aeryn-statusline", "C:/Apps/smooth.exe --claude-statusline");
+        // Connecting again must not replace the user's line by the one of Smooth, which leads back here.
+        assert!(!worth_keeping(smooths, Some(ours)));
+        // And removing us must not forget it.
+        assert!(calls_us(Some(ours)));
+    }
+    #[test]
+    fn keeps_the_line_it_finds_otherwise() {
+        let smooths = "C:/Apps/smooth.exe --claude-statusline";
+        assert!(worth_keeping("ccusage statusline", None));
+        // Smooth was there first: its line is the one to go on running.
+        assert!(worth_keeping(smooths, Some("ccusage statusline")) && worth_keeping(smooths, None));
+        assert!(!worth_keeping("C:/Apps/aeryn.exe --aeryn-statusline", None));
+        assert!(!calls_us(Some("ccusage statusline")) && !calls_us(None));
     }
     #[test]
     fn knows_which_copy_a_status_line_runs() {
