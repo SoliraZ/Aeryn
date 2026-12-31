@@ -183,6 +183,13 @@ mod tests {
         }
         assert_eq!(Version::own().to_string(), env!("CARGO_PKG_VERSION"));
     }
+    /// The workflow has to publish what running copies look for.
+    #[test]
+    fn matches_the_release_workflow() {
+        let w = include_str!("../../../.github/workflows/release.yml");
+        assert!(w.contains(&format!("tags: [\"{TAG}*\"]")));
+        assert!(w.contains(&format!("file: {FILE} }}")));
+    }
     #[test]
     fn says_its_version() {
         assert_eq!(answer_to_version(Version(0, 1, 0)), "Aeryn 0.1.0");

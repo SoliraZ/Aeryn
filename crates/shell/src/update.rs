@@ -146,7 +146,7 @@ pub fn hand_over(pid: u32, version: &str, args: &[String]) {
         smooth_platform::wins::end(pid);
     }
     let me = exe();
-    // smooth.old.exe → smooth.exe
+    // aeryn.old.exe → aeryn.exe
     let exe = me.with_extension("").with_extension("exe");
     if exe == me {
         return;
