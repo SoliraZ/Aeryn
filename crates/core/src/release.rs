@@ -32,6 +32,11 @@ impl fmt::Display for Version {
     }
 }
 
+/// What a copy answers to `--version`. Updating asks the new file this before it takes the old one's place.
+pub fn answer_to_version(v: Version) -> String {
+    format!("Aeryn {v}")
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Note {
     Head(String),
@@ -177,6 +182,10 @@ mod tests {
             assert_eq!(v(bad), None, "{bad}");
         }
         assert_eq!(Version::own().to_string(), env!("CARGO_PKG_VERSION"));
+    }
+    #[test]
+    fn says_its_version() {
+        assert_eq!(answer_to_version(Version(0, 1, 0)), "Aeryn 0.1.0");
     }
     #[test]
     fn a_release() {
