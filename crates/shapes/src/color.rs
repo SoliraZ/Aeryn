@@ -399,6 +399,8 @@ pub struct Palette {
     /// What fields and pickers sit in.
     pub well: Color,
     pub raised: Color,
+    /// The round behind a sign that is off.
+    pub badge: Color,
     /// Under the pointer.
     pub glow: Color,
     pub line: Color,
@@ -525,6 +527,7 @@ impl Palette {
             track: look.track,
             well: look.track,
             raised: look.raised,
+            badge: look.badge,
             glow: if dark { Color::WHITE.alpha(0.065) } else { Color::BLACK.alpha(0.045) },
             line: if dark { Color::WHITE.alpha(0.09) } else { Color::BLACK.alpha(0.08) },
             accent,
@@ -587,6 +590,7 @@ impl Palette {
             track: c.window.mix(c.text, 0.25),
             well: c.window,
             raised: c.window,
+            badge: c.window,
             glow: accent.alpha(0.3),
             line: c.text,
             accent,
