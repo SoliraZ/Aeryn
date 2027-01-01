@@ -120,7 +120,7 @@ pub enum Msg {
     Updated(Result<(), String>),
     /// The agents of a program, if they could be read, and the files that tell about them where they are not always the same.
     Agents(Maker, Option<Vec<Agent>>, Vec<PathBuf>),
-    /// The desktop picture of every screen, the accent colour of the main one, and blurred pictures for the glass.
+    /// The desktop picture of every screen, the hues of each, and blurred pictures for the glass.
     Wallpaper(Vec<(isize, Pixels)>, Vec<(isize, Option<Wall>)>, Vec<(isize, Pixels)>),
     /// The wallpaper may have changed.
     DesktopChanged,
