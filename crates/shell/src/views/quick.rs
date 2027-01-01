@@ -800,6 +800,10 @@ fn foot(ui: &mut Ui, mut row: Rect) {
             row.cut_left(4.0);
         }
         capsule(ui, row.cut_left(26.0).center(26.0, 13.0), b.percent, battery_color(b, &c, c.text));
+        // Never by the colour alone.
+        if b.saver {
+            ui.p.icon(g::LEAF, row.cut_left(16.0), 12.0, c.warn);
+        }
         if b.charging || b.plugged {
             ui.p.icon(g::BOLT, row.cut_left(16.0), 12.0, c.text);
         }
@@ -976,6 +980,9 @@ fn power(ui: &mut Ui, mut a: Rect) {
         ui.text(&battery(b), rect(r.x, r.cy() + 2.0, r.w, 18.0), 12.0, 400, c.dim);
         if b.percent <= 10 && !b.plugged {
             ui.p.icon(g::WARNING, r.cut_right(24.0), 18.0, c.alert);
+        }
+        if b.saver {
+            ui.p.icon(g::LEAF, r.cut_right(24.0), 18.0, c.warn);
         }
     }
     if let Some(m) = st.mode {
