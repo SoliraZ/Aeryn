@@ -9,10 +9,12 @@ use smooth_shapes::color::{self, Color, Palette};
 use smooth_shapes::{rect, Rect};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 use windows::core::*;
-use windows::Foundation::{IReference, PropertyValue, TimeSpan};
+use windows::Foundation::{IReference, PropertyValue, TimeSpan, TypedEventHandler};
 use windows::Graphics::Effects::{IGraphicsEffect, IGraphicsEffectSource};
+use windows::System::{DispatcherQueue, DispatcherQueueTimer};
 use windows::UI::Composition::*;
 use windows_numerics::{Vector2, Vector3};
 
@@ -109,6 +111,27 @@ fn held(c: &Compositor, fx: impl Fn() -> Result<IGraphicsEffect>, p: &Palette) -
     Ok((factory, brush))
 }
 
+/// Windows builds an effect after the call for it has returned, and says only later, while the program waits for
+/// messages, whether it could. Should it not, `sprite` gets the plain colour: never what is behind without the limit.
+fn watch(factory: CompositionEffectFactory, sprite: SpriteVisual, plain: CompositionColorBrush) -> Result<DispatcherQueueTimer> {
+    let timer = DispatcherQueue::GetForCurrentThread()?.CreateTimer()?;
+    timer.SetInterval(span(Duration::from_millis(100)))?;
+    let looks = AtomicU32::new(0);
+    timer.Tick(&TypedEventHandler::new(move |timer: Ref<DispatcherQueueTimer>, _| {
+        let looked = looks.fetch_add(1, Ordering::Relaxed);
+        let status = factory.LoadStatus()?;
+        if status == CompositionEffectFactoryLoadStatus::Pending && looked < 20 {
+            return Ok(());
+        }
+        if status != CompositionEffectFactoryLoadStatus::Success {
+            sprite.SetBrush(&plain)?;
+        }
+        timer.ok()?.Stop()
+    }))?;
+    timer.Start()?;
+    Ok(timer)
+}
+
 /// Where a piece of glass is, in physical pixels of its overlay. `ax`/`ay` say which point of it
 /// stays put while it grows: `(0.5, 1.0)` is the middle of the bottom edge.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -140,6 +163,8 @@ pub struct Glass {
     fade_until: Cell<Option<Instant>>,
     /// Blurs what other glass of the same window shows underneath.
     frost: RefCell<Option<SpriteVisual>>,
+    /// Looks after the effects of the backdrop and the frost, see `watch`.
+    watches: RefCell<[Option<DispatcherQueueTimer>; 2]>,
 }
 
 const NAMES: [&HSTRING; 5] = [h!("px"), h!("py"), h!("w"), h!("h"), h!("r")];
@@ -219,6 +244,7 @@ impl Glass {
             lifted: Cell::new((0.0, 0.0)),
             fade_until: Cell::new(None),
             frost: RefCell::new(None),
+            watches: RefCell::new([None, None]),
         })
     }
 
@@ -241,6 +267,9 @@ impl Glass {
 
     pub fn style(&self, s: &GlassStyle, p: &Palette) -> Result<()> {
         let c = &self.gfx.compositor;
+        for timer in self.watches.take().into_iter().flatten() {
+            timer.Stop()?;
+        }
         match &s.backdrop {
             Backdrop::Live => {
                 if let Ok(behind) = c.CreateHostBackdropBrush() {
@@ -249,7 +278,7 @@ impl Glass {
                         let src = CompositionEffectSourceParameter::Create(h!("behind"))?;
                         Ok(Effect::saturation(src.cast::<IGraphicsEffectSource>()?, if p.dark { 1.55 } else { 1.35 }))
                     };
-                    self.limited(&self.backdrop, fx, (h!("behind"), &behind), p)?;
+                    self.limited(0, &self.backdrop, fx, (h!("behind"), &behind), p)?;
                 } else {
                     self.backdrop.SetBrush(&c.CreateColorBrushWithColor(ui_color(p.solid))?)?;
                 }
@@ -264,7 +293,7 @@ impl Glass {
                     let src = CompositionEffectSourceParameter::Create(h!("below"))?;
                     Ok(Effect::blur(src.cast::<IGraphicsEffectSource>()?, s.shadow_reach * 0.6))
                 };
-                self.limited(f, fx, (h!("below"), &c.CreateBackdropBrush()?), p)?;
+                self.limited(1, f, fx, (h!("below"), &c.CreateBackdropBrush()?), p)?;
             }
             f.SetIsVisible(live)?;
         }
@@ -298,12 +327,13 @@ impl Glass {
     }
 
     /// Puts on `sprite` what `held` makes of `source`, or the plain colour where that cannot be done.
-    fn limited(&self, sprite: &SpriteVisual, fx: impl Fn() -> Result<IGraphicsEffect>, source: (&HSTRING, &CompositionBackdropBrush), p: &Palette) -> Result<()> {
+    fn limited(&self, slot: usize, sprite: &SpriteVisual, fx: impl Fn() -> Result<IGraphicsEffect>, source: (&HSTRING, &CompositionBackdropBrush), p: &Palette) -> Result<()> {
         let c = &self.gfx.compositor;
         let plain = c.CreateColorBrushWithColor(ui_color(p.solid))?;
-        let Ok((_, brush)) = held(c, fx, p) else { return sprite.SetBrush(&plain) };
+        let Ok((factory, brush)) = held(c, fx, p) else { return sprite.SetBrush(&plain) };
         brush.SetSourceParameter(source.0, source.1)?;
         sprite.SetBrush(&brush)?;
+        self.watches.borrow_mut()[slot] = Some(watch(factory, sprite.clone(), plain)?);
         Ok(())
     }
 
