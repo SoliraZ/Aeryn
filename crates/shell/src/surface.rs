@@ -8,7 +8,7 @@ use smooth_compose::parts::{glide, push, soft_edges, Caret, Frame, Lens, Marquee
 use smooth_compose::play;
 use smooth_compose::reading::reads_rtl;
 use smooth_compose::{Gfx, Glass, GlassStyle, Layer, Shape};
-use smooth_core::color::Color;
+use smooth_core::color::{Color, Palette};
 use smooth_core::config::Edge;
 use smooth_core::date::Date;
 use smooth_core::start::{Target, Tile, Zone};
@@ -29,6 +29,21 @@ pub struct Cx<'a> {
     pub ctx: Ctx,
     pub scale: f32,
     pub lens: &'a Lens,
+}
+
+impl Cx<'_> {
+    /// The colours of the screen that is drawn on.
+    fn pal(&self) -> Palette {
+        self.st.palette(self.ctx.monitor)
+    }
+}
+
+/// The glass of an island has one colour, that of a panel three.
+fn matter(cx: &Cx, what: &What) -> Palette {
+    match what {
+        What::Island(_) => cx.pal().for_island(),
+        _ => cx.pal(),
+    }
 }
 
 const TILE: f32 = 480.0;
@@ -119,7 +134,7 @@ struct Body {
 
 /// What shows where the pointer is: a light, or a frame in a contrast theme.
 fn hover(cx: &Cx, area: (f32, f32)) -> Result<Frame> {
-    let pal = &cx.st.pal;
+    let pal = cx.pal();
     match pal.edge {
         Some(_) => Frame::new(cx.gfx, area, (2.0 * cx.scale).round(), pal.accent),
         None => Frame::new(cx.gfx, area, 0.0, pal.glow),
@@ -140,7 +155,7 @@ impl Body {
         let hover = hover(cx, (a.w, total * k))?;
         scroller.Children()?.InsertAtTop(&hover.visual)?;
         let thumb = c.CreateSpriteVisual()?;
-        thumb.SetBrush(&c.CreateColorBrushWithColor(smooth_compose::glass::ui_color(cx.st.pal.faint))?)?;
+        thumb.SetBrush(&c.CreateColorBrushWithColor(smooth_compose::glass::ui_color(cx.pal().faint))?)?;
         thumb.SetOpacity(0.0)?;
         clip.Children()?.InsertAtTop(&thumb)?;
         host.Children()?.InsertAtTop(&clip)?;
@@ -218,7 +233,7 @@ impl Body {
         match self.out.ring {
             Some((r, q)) => {
                 if self.ring.is_none() {
-                    let f = Frame::new(cx.gfx, (self.area.w * k, self.total * k), (2.0 * k).round(), cx.st.pal.accent)?;
+                    let f = Frame::new(cx.gfx, (self.area.w * k, self.total * k), (2.0 * k).round(), cx.pal().accent)?;
                     kids.InsertAtTop(&f.visual)?;
                     self.ring = Some(f);
                 }
@@ -233,7 +248,7 @@ impl Body {
         match (self.out.caret, &self.caret) {
             (Some(r), Some(c)) => c.place(px(r, k))?,
             (Some(r), None) => {
-                let c = Caret::new(cx.gfx, cx.st.pal.accent)?;
+                let c = Caret::new(cx.gfx, cx.pal().accent)?;
                 kids.InsertAtTop(&c.visual)?;
                 c.place(px(r, k))?;
                 self.caret = Some(c);
@@ -628,7 +643,7 @@ impl Page {
     }
 
     fn parts(&mut self, cx: &Cx, soft: bool) -> Result<()> {
-        let (k, pal, kids) = (cx.scale, &cx.st.pal, self.root.Children()?);
+        let (k, pal, kids) = (cx.scale, cx.pal(), self.root.Children()?);
         let area = (self.size.w, self.size.h);
         match self.out.ring {
             Some((r, q)) => {
@@ -784,7 +799,7 @@ impl Page {
                         let more = if s.magnify { 2.0 } else { 1.0 };
                         l.paint(s.r.w, s.r.h, k * more, |p| {
                             let a = p.area();
-                            draw_sprite(p, &cx.st.pal, &s.draw, a)
+                            draw_sprite(p, &cx.pal(), &s.draw, a)
                         })?;
                         l.stretch()?;
                         l.visual.SetSize(Vector2 { X: r.w, Y: r.h })?;
@@ -907,7 +922,7 @@ impl Page {
         }
         let time = cx.motion.bloom();
         let Some(((x, y), (r, q))) = at.zip(self.spot(p).and_then(|s| Some((s.r, s.glow?)))).filter(|_| !time.is_zero()) else { return Ok(()) };
-        let c = cx.st.pal.glow;
+        let c = cx.pal().glow;
         let light = c.alpha((c.a * 3.2).min(0.5));
         // Above what is painted, below what moves.
         let (host, above, x, y): (_, Visual, _, _) = match self.part(p) {
@@ -1049,7 +1064,7 @@ impl Page {
         }
         let Some((p, r, q)) = p.and_then(|p| self.spot(p).map(|s| (p, s.r, s.glow.unwrap_or(10.0)))) else { return Ok(()) };
         let k = cx.scale;
-        let make = |w: f32, h: f32| Frame::new(cx.gfx, (w, h), (2.0 * k).round(), cx.st.pal.text);
+        let make = |w: f32, h: f32| Frame::new(cx.gfx, (w, h), (2.0 * k).round(), cx.pal().text);
         match p {
             Place::Chrome(_) => {
                 if self.focus.is_none() {
@@ -1187,7 +1202,7 @@ impl Surface {
         if matches!(what, What::Menu(_) | What::StartFolder(_)) {
             glass.over()?;
         }
-        glass.style(style, &cx.st.pal)?;
+        glass.style(style, &matter(cx, what))?;
         glass.set_anchor(anchor.0, anchor.1)?;
         let mut s = Surface { what: what.clone(), key: views::key(cx.st, what, cx.ctx.monitor), swapped: false, page: Page::new(cx, &glass)?, glass, old: vec![], rect: r };
         s.glass.move_to(s.shape(cx, r), None)?;
@@ -1238,6 +1253,10 @@ impl Surface {
         if change == views::Change::InPlace && other && !stays && !views::flows(&self.what, what) {
             change = views::Change::Page;
         }
+        // An island that opens into a panel, or back, changes its colour.
+        if matches!(self.what, What::Island(_)) != matches!(what, What::Island(_)) {
+            self.glass.colour(&matter(cx, what))?;
+        }
         self.what = what.clone();
         let sized = (px(r, cx.scale).w, px(r, cx.scale).h) != (self.page.size.w, self.page.size.h);
         if change == views::Change::Content {
@@ -1252,7 +1271,7 @@ impl Surface {
             let mut fill = || -> Result<()> {
                 // The selection frame crosses over from the old page.
                 if let Some(at) = ring {
-                    let f = Frame::new(cx.gfx, (px(r, cx.scale).w, px(r, cx.scale).h), (2.0 * cx.scale).round(), cx.st.pal.accent)?;
+                    let f = Frame::new(cx.gfx, (px(r, cx.scale).w, px(r, cx.scale).h), (2.0 * cx.scale).round(), cx.pal().accent)?;
                     f.go(at, 12.0 * cx.scale, None, Duration::ZERO)?;
                     next.root.Children()?.InsertAtTop(&f.visual)?;
                     next.size = px(r, cx.scale);
@@ -1279,7 +1298,7 @@ impl Surface {
     }
     /// Colours or sizes changed: start over, without a transition.
     pub fn redo(&mut self, cx: &Cx, style: &GlassStyle) -> Result<()> {
-        self.glass.style(style, &cx.st.pal)?;
+        self.glass.style(style, &matter(cx, &self.what))?;
         for (p, _) in self.old.drain(..) {
             p.remove(&self.glass);
         }

@@ -31,6 +31,18 @@ shell    state, views, input, and the loop that ties them together
 design is another value of `Theme`. `Palette` takes from it what does not depend on the wallpaper; the views still have measures of their
 own and move over one redesign at a time, and so does the bar, which is not yet as high as `BAR_HEIGHT`.
 
+## Colours from the wallpaper
+
+Each screen has a `Palette` of its own (`State::palette`), made from `Wall`: the hue of the top left, the middle and the bottom right of its
+wallpaper, and the one that covers the most of it. Within 30 degrees of each other the panel takes that last one everywhere, and a picture
+with little or no colour (the channels of its pixels less than 4.5 % apart on average) gets the neutral look. An accent chosen by hand, from Windows or from an album cover stands in for the accent only. A panel has
+three colours at 165 degrees, an island of the bar one.
+
+The tint of the glass is nearly opaque, and the setting of the tint only moves it between 86 and 99 %. The lightness of accents and grey words
+is walked until they are readable, on the opaque panel and on the glass over black or white. The tests in `shapes/color.rs` measure that: 4.5
+for words, 3 for signs. In the light look the accent often stays under 4.5, so small words use `accent_text`, which falls back to the colour of
+the text.
+
 ## One screen
 
 Each monitor has a pair of windows:

@@ -295,7 +295,7 @@ fn head(ui: &mut Ui, a: &mut Rect, title: &str, switch: Option<(bool, Act)>) {
 fn wide(ui: &mut Ui, r: Rect, t: Tile, glyph: char, title: &str, sub: &str, on: bool, act: Act, more: Option<Act>) {
     let c = ui.c;
     if on {
-        ui.chosen(r, 17.0, 0.24);
+        ui.chosen(r, 17.0, 0.16);
     } else {
         ui.plate(r, 17.0, c.card);
     }
@@ -311,11 +311,12 @@ fn wide(ui: &mut Ui, r: Rect, t: Tile, glyph: char, title: &str, sub: &str, on: 
     a.cut_left(10.0);
     if let Some(m) = more {
         let b = a.cut_right(22.0);
-        ui.p.icon(g::RIGHT, b, 11.0, c.dim);
+        ui.p.icon(g::RIGHT, b, 11.0, if on { c.text } else { c.dim });
         ui.spot(rect(b.x - 6.0, r.y, r.right() - b.x + 6.0, r.h), &pair(title, tr("more")), 17.0, m);
     }
     ui.text(title, rect(a.x, a.cy() - 18.0, a.w, 18.0), 13.0, 600, c.text);
-    ui.text(sub, rect(a.x, a.cy() + 1.0, a.w, 16.0), 11.5, 400, c.dim);
+    // On the wash of a tile that is on, grey words would fade.
+    ui.text(sub, rect(a.x, a.cy() + 1.0, a.w, 16.0), 11.5, 400, if on { c.text } else { c.dim });
 }
 
 fn small(ui: &mut Ui, r: Rect, t: Tile, glyph: char, label: &str, on: Option<bool>, act: Act) {
@@ -687,13 +688,13 @@ fn power(ui: &mut Ui, mut a: Rect) {
 fn choice(ui: &mut Ui, r: Rect, label: &str, on: bool, act: Act) {
     let c = ui.c;
     if on {
-        ui.chosen(r, 12.0, 0.22);
+        ui.chosen(r, 12.0, 0.16);
     } else {
         ui.plate(r, 12.0, c.card);
     }
     let mut a = r.inset(14.0, 0.0);
     if on {
-        ui.p.icon(g::CHECK, a.cut_right(20.0), 13.0, c.accent);
+        ui.p.icon(g::CHECK, a.cut_right(20.0), 13.0, c.text);
     }
     ui.text(label, a, 13.0, if on { 600 } else { 400 }, c.text);
     ui.spot(r, label, 12.0, act).role = Role::Radio(on);

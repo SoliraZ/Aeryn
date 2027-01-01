@@ -296,7 +296,7 @@ pub enum Kind {
 impl<'a, 'p> Ui<'a, 'p> {
     pub fn new(p: &'a mut Painter<'p>, st: &'a State, ctx: Ctx) -> Self {
         p.mirror(st.rtl);
-        Ui { p, st, c: st.pal, out: Out::default(), ctx }
+        Ui { p, st, c: st.palette(ctx.monitor), out: Out::default(), ctx }
     }
     /// What the view declared, where it really is on the page. Until then all places count from the side where one begins to
     /// read; whoever paints afterwards means the real ones too.
@@ -352,7 +352,7 @@ impl<'a, 'p> Ui<'a, 'p> {
     pub fn wash(&self, r: Rect, radius: f32, tint: Color, to: f32) {
         match self.c.edge {
             Some(_) => self.plate(r, radius, self.c.card),
-            None => self.p.fill_gradient(r, radius, &[(0.0, tint.alpha(0.26)), (1.0, tint.alpha(to))], true),
+            None => self.p.fill_gradient(r, radius, &[(0.0, tint.alpha(smooth_core::color::WASH[0])), (1.0, tint.alpha(to))], true),
         }
     }
     /// Make an area clickable.
@@ -382,7 +382,7 @@ impl<'a, 'p> Ui<'a, 'p> {
     }
     pub fn button(&mut self, r: Rect, glyph: Option<char>, label: &str, kind: Kind, act: Act) -> &mut Spot {
         let (bg, fg) = match kind {
-            Kind::Primary => (self.c.accent, self.c.on_accent),
+            Kind::Primary => (self.c.chosen, self.c.on_chosen),
             Kind::Normal => (self.c.track, self.c.text),
             Kind::Quiet => (Color::BLACK.alpha(0.0), self.c.dim),
         };
@@ -438,7 +438,6 @@ impl<'a, 'p> Ui<'a, 'p> {
     }
     pub fn segments(&mut self, r: Rect, items: &[(String, bool, Act)]) {
         self.plate(r, 12.0, self.c.well);
-        let (back, ink) = if self.c.edge.is_some() { (self.c.accent, self.c.on_accent) } else { (self.c.raised, self.c.text) };
         // Equal parts, unless one of the texts needs more. Then the others give of what they have to spare.
         let mut left = r.inset(3.0, 3.0);
         let need: Vec<f32> = items.iter().map(|i| self.p.measure(&i.0, 12.5, 600) + 10.0).collect();
@@ -450,9 +449,9 @@ impl<'a, 'p> Ui<'a, 'p> {
             let cell = left.cut_left(if fair { even } else { need + spare });
             left.cut_left(3.0);
             if *on {
-                self.p.fill(cell, 9.5, back);
+                self.p.fill(cell, 9.5, self.c.chosen);
             }
-            self.center(label, cell.inset(4.0, 0.0), 12.5, if *on { 600 } else { 400 }, if *on { ink } else { self.c.dim });
+            self.center(label, cell.inset(4.0, 0.0), 12.5, if *on { 600 } else { 400 }, if *on { self.c.on_chosen } else { self.c.dim });
             let s = self.spot(cell, label, 9.5, act.clone());
             s.role = Role::Radio(*on);
         }

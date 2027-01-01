@@ -10,7 +10,7 @@ use smooth_compose::painter::Shared;
 use smooth_compose::parts::{Frame, Lens};
 use smooth_compose::play::{Away, Carrier, Held, Touch};
 use smooth_compose::{Backdrop, Bitmap, Gfx, Glass, GlassStyle, Layer, Shape, Thumbs};
-use smooth_core::color::Color;
+use smooth_core::color::{rgb, Color};
 use smooth_core::config::{Backing, Corner, Edge, Island, StartAt, SwitcherAt, TrayDrop};
 use smooth_core::layout::Seat;
 use smooth_core::{rect, Rect};
@@ -302,7 +302,7 @@ impl Overlay {
         root.Children()?.InsertAtTop(&desk)?;
         pin(&desk, edge, m)?;
         let (bars, panels) = (c.CreateContainerVisual()?, c.CreateContainerVisual()?);
-        let touch = Touch::new(gfx, edge.turn((620.0 * scale, 150.0 * scale)), Self::glow(st))?;
+        let touch = Touch::new(gfx, edge.turn((620.0 * scale, 150.0 * scale)), Self::glow(st, m.id))?;
         let feeler = c.CreateSpriteVisual()?;
         feeler.SetSize(Vector2 { X: 1.0, Y: 1.0 })?;
         desk.Children()?.InsertAtTop(&feeler)?;
@@ -374,12 +374,13 @@ impl Overlay {
         let r = bar.page.out.sprites.iter().find(|s| s.key == id)?.r.offset(bar.rect.x, bar.rect.y);
         pixels(r, self.scale, (self.m.x, self.m.y))
     }
-    /// How strong the shadows are, and how round.
-    fn shadow(st: &State) -> (f32, f32) {
-        (if st.pal.edge.is_some() { 0.0 } else { st.cfg.look.shadows / 100.0 } * if st.pal.dark { 1.0 } else { 0.55 }, st.cfg.look.corners / 100.0)
+    /// How strong the shadows are, how round, and their colour.
+    fn shadow(st: &State) -> (f32, f32, Color) {
+        let (depth, colour) = if st.pal.dark { (0.75, Color::BLACK) } else { (0.5, rgb(0x3c0a28)) };
+        (if st.pal.edge.is_some() { 0.0 } else { st.cfg.look.shadows / 100.0 * depth }, st.cfg.look.corners / 100.0, colour)
     }
-    fn glow(st: &State) -> Color {
-        st.pal.accent.alpha(0.55)
+    fn glow(st: &State, monitor: isize) -> Color {
+        st.palette(monitor).accent.alpha(0.55)
     }
     /// Pixels of the window as units of the interface.
     pub fn point(&self, x: i32, y: i32) -> (f32, f32) {
@@ -440,13 +441,13 @@ impl Overlay {
             done = done.and(s.redo(&cx, &self.style));
         }
         if let Some(b) = &self.band {
-            b.style(&self.style, &st.pal)?;
+            b.style(&self.style, &st.palette(self.m.id).for_island())?;
         }
         self.target = None;
         if let Some((l, _)) = self.line.take() {
             self.bars.Children()?.Remove(&l.visual)?;
         }
-        done.and(self.touch.tint(Self::glow(st)))
+        done.and(self.touch.tint(Self::glow(st, self.m.id)))
     }
 
     /// Keep maximised windows off the bar.
@@ -520,7 +521,7 @@ impl Overlay {
         let (whole, time) = (self.whole(st), motion.popover());
         if whole && self.band.is_none() {
             let b = Glass::new(&self.gfx, (self.m.w as f32, self.m.h as f32))?;
-            b.style(&self.style, &st.pal)?;
+            b.style(&self.style, &st.palette(self.m.id).for_island())?;
             b.flat()?;
             self.bars.Children()?.InsertAtBottom(&b.root)?;
             self.band = Some(b);
@@ -561,7 +562,7 @@ impl Overlay {
             return self.line.as_ref().map_or(Ok(()), |l| l.0.hide(time));
         }
         // The island that would turn amber is away, so the line does.
-        let color = if st.alerts(self.m.id) { st.pal.warn } else { st.pal.accent.alpha(0.8) };
+        let color = if st.alerts(self.m.id) { st.palette(self.m.id).warn } else { st.palette(self.m.id).accent.alpha(0.8) };
         if self.line.is_none() {
             let f = Frame::new(&self.gfx, (self.m.w as f32, self.m.h as f32), 0.0, color)?;
             self.bars.Children()?.InsertAtBottom(&f.visual)?;
@@ -912,7 +913,7 @@ impl Overlay {
         match (to, &self.target) {
             (Some(to), t) => {
                 if t.is_none() {
-                    let accent = st.pal.accent;
+                    let accent = st.palette(self.m.id).accent;
                     let f = [Frame::new(&self.gfx, size, (2.0 * k).round(), accent)?, Frame::new(&self.gfx, size, 0.0, accent.alpha(0.12))?];
                     for f in &f {
                         self.panels.Children()?.InsertAtBottom(&f.visual)?;

@@ -1914,12 +1914,11 @@ impl App {
                     self.agents(by, now);
                 }
             }
-            Msg::Wallpaper(small, accent, blurred) => {
+            Msg::Wallpaper(small, hues, blurred) => {
                 let other = replace_pictures(&mut st.desktops, small);
                 let glass = replace_pictures(&mut self.walls, blurred);
-                let accent = accent.unwrap_or(smooth_core::color::rgb(0x7aa2f7));
-                if accent != st.accent || glass {
-                    st.accent = accent;
+                if hues != st.hues || glass {
+                    st.hues = hues;
                     self.look();
                     self.restyle();
                 }
@@ -1995,12 +1994,11 @@ impl App {
             Theme::Light => false,
             Theme::Auto => sys.dark,
         };
-        let accent = match cfg.look.accent.as_str() {
+        let picked = match cfg.look.accent.as_str() {
             "windows" => sys.accent.map(|c| smooth_core::color::readable(smooth_core::color::rgb(c))),
             // The file can say any colour, also one that would be lost on dark glass.
             c => Color::parse(c).map(|c| if dark { smooth_core::color::readable(c) } else { c }),
         };
-        let accent = accent.unwrap_or(self.st.accent);
         self.motion = Motion {
             style: if cfg.look.style == MotionStyle::Calm || self.st.saving() { Style::Calm } else { Style::Springy },
             speed: match cfg.look.speed {
@@ -2011,7 +2009,7 @@ impl App {
             reduced: !self.st.moves(),
         };
         let round = cfg.bar.round_icons;
-        self.st.colour(dark, accent);
+        self.st.colour(dark, picked);
         let dark = self.st.pal.dark;
         if (crate::icons::LIGHT.swap(!dark, Relaxed) == dark) | (crate::icons::ROUND.swap(round, Relaxed) != round) {
             self.st.icons.borrow_mut().retain(|k, _| k.starts_with("tray:"));
@@ -2036,9 +2034,7 @@ impl App {
     }
     pub fn wallpaper(&self) {
         let glass = self.wallpaper_glass();
-        // The accent colour needs the main screen only.
-        let n = if glass || self.st.cfg.bar.zone(Island::Wallpaper).is_some() { self.screens.len() } else { 1 };
-        let v = self.screens.iter().take(n).map(|s| (s.m.id, s.m.x, s.m.y, s.m.w, s.m.h)).collect();
+        let v = self.screens.iter().map(|s| (s.m.id, s.m.x, s.m.y, s.m.w, s.m.h)).collect();
         jobs::wallpaper(&self.link, v, glass);
     }
 
