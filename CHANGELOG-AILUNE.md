@@ -15,3 +15,9 @@ The first version of Ailune, made from Smooth 0.7.1.
 - Removing Ailune does not break the status line of Claude Code when you connected Smooth to it afterwards: Smooth gets the line
   you had before back.
 - Text, cards, bars and error messages have the colours of the Ailune design.
+- Panels and islands take their colours from the wallpaper, each screen from its own, and follow it when it changes. A wallpaper without
+  colour gets a dark grey or off-white look.
+- Panels are nearly opaque. The tint setting changes how much shines through, within a narrower range than before.
+- What is chosen is cream in the dark and plum in the light.
+- Small grey text, accents and warnings are easier to read, in particular in the light theme.
+- Softer shadows, and hardly any line around the glass.
