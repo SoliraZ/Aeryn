@@ -98,7 +98,8 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     let place = |p: Placed<Island>| {
         let deep = match grown {
             Some((i, s)) if i == p.kind => s.1,
-            _ if p.kind == Island::Pill && !edge.upright() => bar::pill_height(st, ctx.monitor),
+            // As high as it is drawn: with a ring on it the pill stays lower than others that tell something.
+            _ if p.kind == Island::Pill && !edge.upright() => bar::size(st, sh, *ctx, Island::Pill).1,
             _ => BAR_HEIGHT,
         };
         // Panels and a pill that has more to tell grow away from the edge.
@@ -314,6 +315,32 @@ mod tests {
         assert!(shown(&st, Some((Island::Pill, (456.0, 700.0)))));
         st.volume_until = Some(std::time::Instant::now() + std::time::Duration::from_secs(60));
         assert!(shown(&st, None));
+    }
+    #[test]
+    fn a_ring_on_the_pill_moves_no_glass() {
+        use smooth_core::config::AtRest;
+        let sh = shared();
+        let soon = Some(std::time::Instant::now() + std::time::Duration::from_secs(60));
+        for edge in Edge::ALL.iter().copied().filter(|e| !e.upright()) {
+            for at_rest in [AtRest::Dot, AtRest::Greeting] {
+                let (mut ctx, mut st) = screen(1920.0, 1080.0);
+                (st.cfg.bar.edge, st.cfg.pill.at_rest) = (edge, at_rest);
+                let mut placed = |st: &State| islands(st, &sh, &mut ctx, None);
+                let rest = placed(&st);
+                st.volume_until = soon;
+                assert!(placed(&st) == rest, "volume, {edge:?}, {at_rest:?}");
+                st.volume_until = None;
+                st.light = soon.map(|t| (0.7, t));
+                assert!(placed(&st) == rest, "brightness, {edge:?}, {at_rest:?}");
+            }
+        }
+        // A line with its number is taller, and so is its glass: away from the edge.
+        let (mut ctx, mut st) = screen(1920.0, 1080.0);
+        st.cfg.pill.at_rest = AtRest::Words;
+        st.cfg.pill.words = "A name that takes a good deal more room".into();
+        st.volume_until = soon;
+        let pill = islands(&st, &sh, &mut ctx, None).into_iter().find(|i| i.0 == Island::Pill).unwrap().1;
+        assert_eq!((pill.h, pill.bottom()), (bar::PILL_H, 1080.0 - st.cfg.bar.distance));
     }
     #[test]
     fn from_right_to_left_the_bar_begins_on_the_right() {
