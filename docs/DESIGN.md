@@ -39,13 +39,17 @@ wallpaper, and the one that covers the most of it. Within 30 degrees of each oth
 with little or no colour (the channels of its pixels less than 4.5 % apart on average) gets the neutral look. An accent chosen by hand, from Windows or from an album cover stands in for the accent only. A panel has
 three colours at 165 degrees, an island of the bar one.
 
-On glass the tint is 70 % opaque at the default, and its setting moves it between 50 and 97 % (`color::body`). That alone would not keep
-the words readable: white text over a white window behind a 70 % tint has little more than 3. So the blurred picture behind is held to a
-limit (`Palette::behind`, `color::hold`). In the dark, a pixel brighter than a grey of 38 % of white is dimmed: its three channels by one
-factor, worked out from its light, so that it keeps its hue, and what is dimmer passes as it is. The palettes count with a grey of 45 %,
-because a strong colour lets more through the tint than a grey of the same light (a test goes through the colours). In the light, a channel
-under 35 % of white is raised to it. Those are the numbers at the default; the thinner the tint, the more is held back, so that the glass
-never lets in more than the words can bear. A yellow dimmed this far looks olive: that is what a dark yellow is.
+On glass the tint is 70 % opaque at the default, and its setting moves it between 50 and 97 % (`color::body`).
+
+In the dark nothing behind is held back at the default: a white window makes the panel visibly lighter, and that is meant. The words stay
+readable because of what lies on the glass. A hue that would be too light over white, such as a yellow, has its tint darkened until the
+luminance of the panel is at most 0.108 (`LIT`); cards, raised buttons, tracks and badges are fainter than on the plain panel; and the
+grey words are as near white as their contrast asks. Only a tint thinner than the default holds back what is brightest (`Palette::behind`,
+`color::hold`), at half opacity to a grey of 60 %. Such a pixel is dimmed by one factor for all three channels, worked out from its light,
+so that it keeps its hue.
+
+In the light the blurred picture behind is held to a limit at every setting near the default: a channel under 35 % of white is raised to
+it. The thinner the tint, the more is held back, so that the glass never lets in more than the words can bear.
 
 Where nothing is meant to shine through (the plain panel, transparency off in Windows, saved power) the tint is as it was before:
 92.4 % at the default, between 86 and 99 %, and nothing is held back (`Palette::new` with `opaque`). A contrast theme has its own colours.
