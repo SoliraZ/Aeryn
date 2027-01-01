@@ -246,9 +246,44 @@ fn accent_of(dark: bool, hue: f32, marks: &[Color]) -> (Color, Color) {
 /// How strong a wash is where it begins, and about where it ends.
 pub const WASH: [f32; 2] = [0.21, 0.07];
 
-/// How much of the glass is colour, for the setting of the tint. The rest lets through what is behind.
+/// How much of the glass is colour, for the setting of the tint. The rest lets through what is behind: 70 % at the
+/// default, half at the most transparent, hardly anything at the other end.
 pub fn body(strength: f32) -> f32 {
+    let s = strength.clamp(0.3, 0.95);
+    if s <= 0.62 {
+        0.5 + (s - 0.3) / 0.32 * 0.2
+    } else {
+        0.7 + (s - 0.62) / 0.33 * 0.27
+    }
+}
+
+/// The same where nothing is meant to shine through: the plain panel, no transparency in Windows, and saved power.
+fn opaque_body(strength: f32) -> f32 {
     1.0 - (1.0 - strength.clamp(0.3, 0.95)) * 0.2
+}
+
+/// The most of white in the dark, and of black in the light, that glass lets into what is on the screen. With more, the
+/// words on it could not be read.
+const LET_THROUGH: (f32, f32) = (0.135, 0.195);
+
+/// The brightest thing in the dark, or darkest in the light, that glass with this much colour may show behind it.
+/// Anything beyond is held back to this grey.
+fn held_back(dark: bool, body: f32) -> Color {
+    // A thicker tint brings more of the panel's own colour, which in a yellow one is light enough to count.
+    let through = if dark { LET_THROUGH.0 - (body - 0.7).max(0.0) * 0.3 } else { LET_THROUGH.1 };
+    let most = (through / (1.0 - body).max(1e-3)).min(1.0);
+    let v = if dark { most } else { 1.0 - most };
+    Color { r: v, g: v, b: v, a: 1.0 }
+}
+
+/// Hold a blurred picture to `behind` of a palette, as the live glass does with what is behind it.
+pub fn hold(bgra: &mut [u8], dark: bool, behind: Color) {
+    let to = (behind.r * 255.0).round() as u8;
+    for p in bgra.as_chunks_mut::<4>().0 {
+        for c in &mut p[..3] {
+            *c = if dark { (*c).min(to) } else { (*c).max(to) };
+        }
+    }
 }
 
 /// The colours of a contrast theme of Windows.
@@ -290,6 +325,8 @@ pub struct Palette {
     pub island: Color,
     /// The opaque fallback when Windows' transparency effects are off.
     pub solid: Color,
+    /// The brightest thing in the dark, or darkest in the light, that the glass shows behind it.
+    pub behind: Color,
     /// The border of the glass, top and bottom.
     pub rim: (Color, Color),
     /// Set in a contrast theme: shapes get this outline, because a faint fill does not show them there.
@@ -301,8 +338,9 @@ pub struct Palette {
 
 impl Palette {
     /// The colours of one screen. `wall`: `None` for a wallpaper without colour. `picked`: an accent chosen by hand,
-    /// which stands in for that of the wallpaper while the panels keep its hues.
-    pub fn new(dark: bool, wall: Option<Wall>, picked: Option<Color>, strength: f32) -> Self {
+    /// which stands in for that of the wallpaper while the panels keep its hues. `opaque`: nothing is meant to shine
+    /// through the panels.
+    pub fn new(dark: bool, wall: Option<Wall>, picked: Option<Color>, strength: f32, opaque: bool) -> Self {
         let mut look = match (dark, wall) {
             (false, _) => AILUNE.light,
             (true, Some(_)) => AILUNE.dark,
@@ -344,8 +382,13 @@ impl Palette {
             }
         };
         // What can show: the opaque panel, and the glass with the brightest or darkest thing behind it.
-        let behind = if dark { Color::WHITE } else { Color::BLACK };
-        let grounds: Vec<Color> = panel.iter().chain([&island]).flat_map(|&p| [p, behind.mix(p, body(strength))]).collect();
+        let body = if opaque { opaque_body(strength) } else { body(strength) };
+        let behind = match (opaque, dark) {
+            (false, _) => held_back(dark, body),
+            (true, true) => Color::WHITE,
+            (true, false) => Color::BLACK,
+        };
+        let grounds: Vec<Color> = panel.iter().chain([&island]).flat_map(|&p| [p, behind.mix(p, body)]).collect();
         let on = |surface: Color| grounds.iter().map(move |&g| over(surface, g));
         // Small grey words lie on cards and in fields; on the brighter `raised` surfaces stands the text itself.
         let words: Vec<Color> = grounds.iter().copied().chain([look.card, look.track, look.badge].into_iter().flat_map(on)).collect();
@@ -387,9 +430,10 @@ impl Palette {
             accent_text: if least(accent, &words) >= 4.5 { accent } else { text },
             chosen,
             on_chosen,
-            tint: panel.map(|c| c.alpha(body(strength))),
-            island: island.alpha(body(strength)),
+            tint: panel.map(|c| c.alpha(body)),
+            island: island.alpha(body),
             solid: panel[1],
+            behind,
             rim: faded(Color::WHITE, if dark { 0.06 } else { 0.5 }),
             edge: None,
             // Lighter or darker where a panel of the same colour would swallow them.
@@ -404,8 +448,8 @@ impl Palette {
     }
     /// Another colour, such as that of an album cover, the way the accent of this look would be made of it.
     pub fn accented(&self, c: Color) -> Color {
-        let (behind, end, back) = if self.dark { (Color::WHITE, Color::WHITE, Color::BLACK) } else { (Color::BLACK, Color::BLACK, Color::WHITE) };
-        let panel: Vec<Color> = self.tint.iter().chain([&self.island]).flat_map(|&t| [t.alpha(1.0), over(t, behind)]).collect();
+        let (end, back) = if self.dark { (Color::WHITE, Color::BLACK) } else { (Color::BLACK, Color::WHITE) };
+        let panel: Vec<Color> = self.tint.iter().chain([&self.island]).flat_map(|&t| [t.alpha(1.0), over(t, self.behind)]).collect();
         let marks: Vec<Color> = panel.iter().copied().chain(panel.iter().map(|&g| over(self.card, g))).collect();
         // It also lies on a wash of itself, which moves with it.
         let washed = |c: Color| panel.iter().flat_map(move |&g| WASH.map(|a| over(c.alpha(a), g)));
@@ -451,6 +495,7 @@ impl Palette {
             tint: [c.window; 3],
             island: c.window,
             solid: c.window,
+            behind: c.window,
             rim: (c.text, c.text),
             edge: Some(c.text),
             good: c.text,
@@ -508,24 +553,25 @@ mod tests {
     /// What is really on the screen: the tint of the glass over the brightest or darkest thing behind it, or the
     /// opaque panel, and a surface on that.
     fn grounds(p: &Palette, tint: &[Color], surfaces: &[Option<Color>]) -> Vec<Color> {
-        let behind = if p.dark { Color::WHITE } else { Color::BLACK };
-        let glass = tint.iter().flat_map(|&t| [over(t, behind), t.alpha(1.0)]);
+        let glass = tint.iter().flat_map(|&t| [over(t, p.behind), t.alpha(1.0)]);
         glass.flat_map(|g| surfaces.iter().map(move |s| s.map_or(g, |s| over(s, g)))).collect()
     }
     fn panel_and_island(p: &Palette) -> [Color; 4] {
         [p.tint[0], p.tint[1], p.tint[2], p.island]
     }
 
-    /// WCAG AA: 4.5 for small text, 3 for signs, at the default tint.
+    /// WCAG AA: 4.5 for small text, 3 for signs, on glass wherever the tint is set, and on opaque panels at the
+    /// default.
     #[test]
     fn words_are_readable_on_every_wallpaper() {
         let mut low = [[f32::MAX; 4]; 2];
-        for wall in walls() {
+        let settings = [(0.3, false), (0.45, false), (0.62, false), (0.62, true), (0.8, false), (0.95, false)];
+        for (wall, (strength, opaque)) in walls().flat_map(|w| settings.map(move |s| (w, s))) {
             for dark in [true, false] {
-                let p = Palette::new(dark, wall, None, 0.62);
+                let p = Palette::new(dark, wall, None, strength, opaque);
                 let words = grounds(&p, &panel_and_island(&p), &[None, Some(p.card), Some(p.track)]);
                 let raised = grounds(&p, &panel_and_island(&p), &[Some(p.raised)]);
-                assert!(least(p.text, &raised) >= 4.5, "{wall:?} dark {dark} on raised: {}", least(p.text, &raised));
+                assert!(least(p.text, &raised) >= 4.5, "{wall:?} dark {dark} at {strength} {opaque} on raised: {}", least(p.text, &raised));
                 for (what, ink) in [("text", p.text), ("dim", p.dim), ("faint", p.faint), ("accent text", p.accent_text)] {
                     assert!(least(ink, &words) >= 4.5, "{wall:?} dark {dark} {what}: {}", least(ink, &words));
                 }
@@ -567,11 +613,11 @@ mod tests {
         for wall in walls() {
             for dark in [true, false] {
                 for strength in [0.3, 0.62, 0.95] {
-                    let own = Palette::new(dark, wall, None, strength);
+                    let own = Palette::new(dark, wall, None, strength, false);
                     check_accent(&own, &format!("{wall:?} dark {dark} at {strength}"));
                     for c in colours() {
                         let c = if dark { readable(c) } else { c };
-                        let p = Palette::new(dark, wall, Some(c), strength);
+                        let p = Palette::new(dark, wall, Some(c), strength, false);
                         assert_eq!((p.tint, p.chosen), (own.tint, own.chosen));
                         check_accent(&p, &format!("{c:?} on {wall:?} dark {dark} at {strength}"));
                     }
@@ -580,12 +626,34 @@ mod tests {
         }
     }
 
+    #[test]
+    fn glass_lets_through_thirty_percent_and_the_plain_panel_stays_as_it_was() {
+        for (at, glass, opaque) in [(0.3, 0.5, 0.86), (0.62, 0.7, 0.924), (0.95, 0.97, 0.99)] {
+            let a = |opaque| Palette::new(true, None, None, at, opaque).tint[0].a;
+            assert!((a(false) - glass).abs() < 1e-5 && (a(true) - opaque).abs() < 1e-5, "{at}: {} {}", a(false), a(true));
+        }
+        let (dark, light) = (Palette::new(true, None, None, 0.62, false), Palette::new(false, None, None, 0.62, false));
+        assert!((dark.behind.r - 0.45).abs() < 1e-5 && (light.behind.r - 0.35).abs() < 1e-5);
+        // Only what is brighter than that in the dark, or darker in the light, is held back; alpha stays.
+        let mut px = [200, 100, 20, 255];
+        hold(&mut px, true, dark.behind);
+        assert_eq!(px, [115, 100, 20, 255]);
+        hold(&mut px, false, light.behind);
+        assert_eq!(px, [115, 100, 89, 255]);
+        // Nothing is held back of what is behind a panel that is meant to be opaque.
+        for dark in [true, false] {
+            let mut px = [255, 128, 0, 255];
+            hold(&mut px, dark, Palette::new(dark, None, None, 0.62, true).behind);
+            assert_eq!(px, [255, 128, 0, 255]);
+        }
+    }
+
     /// The player: a wash in the colour of the cover, with the bar and the words on it.
     #[test]
     fn the_colour_of_a_cover_shows_on_its_wash() {
         for wall in walls() {
             for dark in [true, false] {
-                let p = Palette::new(dark, wall, None, 0.62);
+                let p = Palette::new(dark, wall, None, 0.62, false);
                 for cover in colours() {
                     let tint = p.accented(cover);
                     let washes = WASH.map(|a| Some(tint.alpha(a)));
@@ -604,11 +672,11 @@ mod tests {
     fn the_panel_follows_the_three_parts_of_the_wallpaper() {
         let hues = |p: Palette| p.tint.map(|c| c.hsl().0.round());
         let three = Wall { zones: [10.0, 130.0, 250.0], hue: 130.0 };
-        assert_eq!(hues(Palette::new(true, Some(three), None, 0.62)), [10.0, 130.0, 250.0]);
+        assert_eq!(hues(Palette::new(true, Some(three), None, 0.62, false)), [10.0, 130.0, 250.0]);
         // Within 30 degrees, also across the red: one hue, that of the whole.
         let close = Wall { zones: [350.0, 10.0, 0.0], hue: 5.0 };
-        assert_eq!(hues(Palette::new(true, Some(close), None, 0.62)), [5.0; 3]);
-        let grey = Palette::new(true, None, None, 0.62);
+        assert_eq!(hues(Palette::new(true, Some(close), None, 0.62, false)), [5.0; 3]);
+        let grey = Palette::new(true, None, None, 0.62, false);
         assert_eq!((grey.tint[0].alpha(1.0), grey.accent, grey.chosen), (rgb(0x1a1a1c), rgb(0xf4ead9), rgb(0xf4ead9)));
     }
 

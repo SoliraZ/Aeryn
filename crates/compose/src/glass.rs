@@ -12,7 +12,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 use windows::core::*;
 use windows::Foundation::{IReference, PropertyValue, TimeSpan};
-use windows::Graphics::Effects::IGraphicsEffectSource;
+use windows::Graphics::Effects::{IGraphicsEffect, IGraphicsEffectSource};
 use windows::UI::Composition::*;
 use windows_numerics::{Vector2, Vector3};
 
@@ -87,6 +87,15 @@ fn shadow_pixels(n: u32, reach: f32, corner: f32, strength: f32, shade: Color) -
         }
     }
     out
+}
+
+/// A brush of `fx`, held to what the palette lets the glass show behind it.
+fn held(c: &Compositor, fx: &IGraphicsEffect, p: &Palette) -> Result<CompositionEffectBrush> {
+    let to = CompositionEffectSourceParameter::Create(h!("limit"))?;
+    let fx = Effect::limit(fx.cast()?, to.cast()?, p.dark);
+    let brush = c.CreateEffectFactory(&fx)?.CreateBrush()?;
+    brush.SetSourceParameter(h!("limit"), &c.CreateColorBrushWithColor(ui_color(p.behind))?)?;
+    Ok(brush)
 }
 
 /// Where a piece of glass is, in physical pixels of its overlay. `ax`/`ay` say which point of it
@@ -227,7 +236,7 @@ impl Glass {
                     // Raw blur washes colours out; put some life back.
                     let src = CompositionEffectSourceParameter::Create(h!("behind"))?;
                     let fx = Effect::saturation(src.cast::<IGraphicsEffectSource>()?, if p.dark { 1.55 } else { 1.35 });
-                    let brush = c.CreateEffectFactory(&fx)?.CreateBrush()?;
+                    let brush = held(c, &fx, p)?;
                     brush.SetSourceParameter(h!("behind"), &behind)?;
                     self.backdrop.SetBrush(&brush)?;
                 } else {
@@ -241,7 +250,7 @@ impl Glass {
             let live = matches!(s.backdrop, Backdrop::Live);
             if live {
                 let src = CompositionEffectSourceParameter::Create(h!("below"))?;
-                let brush = c.CreateEffectFactory(&Effect::blur(src.cast::<IGraphicsEffectSource>()?, s.shadow_reach * 0.6))?.CreateBrush()?;
+                let brush = held(c, &Effect::blur(src.cast::<IGraphicsEffectSource>()?, s.shadow_reach * 0.6), p)?;
                 brush.SetSourceParameter(h!("below"), &c.CreateBackdropBrush()?)?;
                 f.SetBrush(&brush)?;
             }

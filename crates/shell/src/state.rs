@@ -849,7 +849,7 @@ impl State {
     pub fn new(cfg: Config, look: os::util::SystemLook) -> State {
         let now = os::util::local_now();
         State {
-            pal: Palette::new(true, Some(UNSEEN), None, cfg.look.tint),
+            pal: Palette::new(true, Some(UNSEEN), None, cfg.look.tint, false),
             hues: vec![],
             pals: vec![],
             picked: None,
@@ -999,6 +999,10 @@ impl State {
             Saving::Never => false,
         }
     }
+    /// Whether nothing is meant to shine through the panels: chosen so, no transparency in Windows, or power is saved.
+    pub fn opaque(&self) -> bool {
+        !self.look.transparency || self.cfg.look.glass == smooth_core::config::Glass::Solid || self.saving()
+    }
     /// The colours for everything, made anew from the wallpapers.
     pub fn colour(&mut self, dark: bool, picked: Option<Color>) {
         self.picked = picked;
@@ -1010,7 +1014,7 @@ impl State {
             return Palette::contrast(c);
         }
         let look = &self.cfg.look;
-        let mut pal = Palette::new(dark, wall, self.picked, look.tint);
+        let mut pal = Palette::new(dark, wall, self.picked, look.tint, self.opaque());
         let line = match look.border {
             Border::Normal => return pal,
             Border::Clear if dark => Color::WHITE.alpha(0.45),
@@ -1532,8 +1536,8 @@ pub mod tests {
         let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None });
         st.hues = vec![(1, Some(Wall::plain(30.0))), (2, None)];
         st.colour(true, None);
-        assert_eq!(st.palette(1), Palette::new(true, Some(Wall::plain(30.0)), None, st.cfg.look.tint));
-        assert_eq!(st.palette(2), Palette::new(true, None, None, st.cfg.look.tint));
+        assert_eq!(st.palette(1), Palette::new(true, Some(Wall::plain(30.0)), None, st.cfg.look.tint, false));
+        assert_eq!(st.palette(2), Palette::new(true, None, None, st.cfg.look.tint, false));
         // A screen that has not been looked at yet goes by the main one.
         assert_eq!((st.palette(3), st.pal), (st.palette(1), st.palette(1)));
     }
