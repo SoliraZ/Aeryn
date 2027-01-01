@@ -29,6 +29,13 @@ The first version of Ailune, made from Smooth 0.7.2.
 - On a new installation, app icons on the bar are 18 pixels and closer together. An existing settings file keeps its icon size, 26 if you never changed it; the slider in Settings changes it.
 - The Start button has the sign of Ailune, a wing. Squares, your own picture or no button are still there to choose.
 - Numbers on app icons are cream in the dark and plum in the light instead of red.
+- Quick settings are redrawn. Wi-Fi, Bluetooth, sound and power have a round sign that turns into a square in the accent when on.
+  Brightness and volume are tall bars with their name and percentage. Small tiles have their name below: switches as pills, then
+  those that only open something as plain signs. The last row shows the battery, who listens, lock, settings and power. The pages
+  behind the tiles and the volume mixer look the same way, a low battery or a failed network carries a red triangle, and a screen
+  too low for one column gets two.
+- The tiles for dark mode say what they change: "Ailune dark" or "Ailune light" for Ailune alone, "Windows dark" for Windows and the apps.
+- On a new installation the bars show their percentage. An existing settings file keeps what it had.
 
 ### Repaired, with Smooth 0.7.2
 
