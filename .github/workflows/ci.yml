@@ -50,11 +50,11 @@ jobs:
       - uses: actions/checkout@v4
       - run: rustup update stable --no-self-update && rustup default stable
       - run: cargo build --release --locked -p smooth-shell
-      - run: target\release\aeryn.exe --version
+      - run: target\release\ailune.exe --version
       - name: It starts on a fresh Windows, without the Visual C++ runtime
         shell: bash
-        run: "! grep -aqi vcruntime140 target/release/aeryn.exe"
+        run: "! grep -aqi vcruntime140 target/release/ailune.exe"
       - uses: actions/upload-artifact@v4
         with:
-          name: aeryn-${{ matrix.arch }}
-          path: target/release/aeryn.exe
+          name: ailune-${{ matrix.arch }}
+          path: target/release/ailune.exe

@@ -92,7 +92,7 @@ fn launcher(exe: &str) -> bool {
         "taskhostw.exe",
         "system",
         "smooth.exe",
-        "aeryn.exe",
+        "ailune.exe",
     ];
     ALL.iter().any(|l| name(exe).eq_ignore_ascii_case(l))
 }
