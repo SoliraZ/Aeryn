@@ -31,7 +31,10 @@ use std::time::{Duration, Instant};
 use windows::core::Result;
 use windows::Win32::System::WinRT::*;
 
-/// `what out.png [light] [contrast] [12h] [many] [en|pl|ru|…] [scale=1.5] [screen=1366x768] [scroll=300] [open=home] [set=status.seconds=true] [wall=picture.jpg] [accent=#rrggbb]`
+/// `what out.png [light] [contrast] [12h] [many] [en|pl|ru|…] [scale=1.5] [screen=1366x768] [scroll=300] [open=home] [set=status.seconds=true] [wall=picture.jpg] [accent=#rrggbb]
+/// [glass] [behind=picture.png]`
+/// `glass` lays the picture out sharp and draws under every panel what its glass would show of it, blurred; `behind` is
+/// then what is on the screen behind the panels, such as a window in front of the wallpaper.
 /// With an accent the picture is used as it is, so that several views can be put back into one scene. `open`: what is to
 /// be open beside the whole bar, or what its pill tells.
 pub fn run(args: &[String]) -> Result<()> {
@@ -106,10 +109,11 @@ pub fn run(args: &[String]) -> Result<()> {
             st.keys = Some(Keys { width: views::bar::pill_width(&st, &gfx.shared, ctx), ..k });
         }
         let out = args.get(1).cloned().unwrap_or("out.png".into());
+        let scene = has("glass").then(|| (val("wall"), val("behind").or(val("wall"))));
         // The first pass finds out which pictures are needed.
         for _ in 0..2 {
             gfx.shared.cut();
-            let (w, h, px) = paint(&gfx, &st, &list, open.as_ref(), screen, scale, scroll)?;
+            let (w, h, px) = paint(&gfx, &st, &list, open.as_ref(), screen, scale, scroll, scene)?;
             let wanted: Vec<String> = st.wanted.borrow_mut().drain().collect();
             for k in wanted {
                 let i = crate::icons::load(&k, None).map(|p| Bitmap::new(p.w, p.h, p.bgra));
@@ -791,18 +795,75 @@ fn agent(title: &str, phase: Phase) -> Agent {
     Agent { id: title.into(), title: title.into(), project: "Notes".into(), run: String::new(), phase, by: Maker::T3, within: vec![] }
 }
 
-fn glass(p: &mut Painter, st: &State, r: Rect, radius: f32, what: &What) {
+/// The pictures of `glass`: the screen behind the panels as it is, and as their backdrop would show it.
+struct Scene {
+    screen: Rc<Bitmap>,
+    under: Option<Pixels>,
+}
+
+impl Scene {
+    /// `size`: of the picture that is drawn, in pixels.
+    fn new(st: &State, wall: Option<&str>, behind: Option<&str>, size: (u32, u32)) -> Option<Scene> {
+        let load = |f: &str, w: u32, h: u32| os::wallpaper::pixels(&os::wallpaper::Picture::File(f.into()), w.max(1), h.max(1));
+        let screen = load(behind?, size.0, size.1);
+        // As the program chooses: the plain panel, the wallpaper (also while power is saved), or what is behind.
+        let live = st.cfg.look.glass == Glass::Live && !st.saving();
+        let from = if live { behind } else { wall };
+        let under = from.filter(|_| st.cfg.look.glass != Glass::Solid && st.contrast.is_none()).map(|f| {
+            let mut p = load(f, size.0 / 8, size.1 / 8);
+            p.blur(9);
+            if live {
+                saturate(&mut p.bgra, if st.pal.dark { 1.55 } else { 1.35 });
+            }
+            smooth_core::color::hold(&mut p.bgra, st.pal.dark, st.pal.behind);
+            p
+        });
+        Some(Scene { screen: Bitmap::new(screen.w, screen.h, screen.bgra), under })
+    }
+
+    /// The part of the backdrop that lies at `r`, in a picture of `size` units.
+    fn backdrop(&self, p: &Painter, r: Rect, radius: f32, size: (f32, f32)) {
+        let Some(u) = &self.under else { return };
+        let (kx, ky) = (u.w as f32 / size.0, u.h as f32 / size.1);
+        let (w, h) = (((r.w * kx).round() as u32).max(1), ((r.h * ky).round() as u32).max(1));
+        let mut bgra = Vec::with_capacity((w * h * 4) as usize);
+        for y in 0..h {
+            let y = ((r.y * ky) as i64 + y as i64).clamp(0, u.h as i64 - 1) as u32;
+            for x in 0..w {
+                let x = ((r.x * kx) as i64 + x as i64).clamp(0, u.w as i64 - 1) as u32;
+                let i = ((y * u.w + x) * 4) as usize;
+                bgra.extend_from_slice(&u.bgra[i..i + 4]);
+            }
+        }
+        p.image(&Bitmap::new(w, h, bgra), r, radius, 1.0);
+    }
+}
+
+/// The saturation effect of the live glass.
+fn saturate(bgra: &mut [u8], s: f32) {
+    for p in bgra.as_chunks_mut::<4>().0 {
+        let grey = 0.072 * p[0] as f32 + 0.715 * p[1] as f32 + 0.213 * p[2] as f32;
+        for c in &mut p[..3] {
+            *c = (grey + (*c as f32 - grey) * s).round().clamp(0.0, 255.0) as u8;
+        }
+    }
+}
+
+fn glass(p: &mut Painter, st: &State, scene: Option<&Scene>, r: Rect, radius: f32, what: &What) {
     let shadow = if st.pal.edge.is_some() { 0.0 } else { st.cfg.look.shadows / 100.0 } * if st.pal.dark { 0.0135 } else { 0.007 };
     for i in (1..=14).rev().filter(|_| shadow > 0.0) {
         let g = i as f32 * 1.6;
         p.fill(rect(r.x - g, r.y - g + 5.0, r.w + 2.0 * g, r.h + 2.0 * g), radius + g, Color::BLACK.alpha(shadow));
     }
-    pane(p, st, r, radius, if matches!(what, What::Island(_)) { st.pal.for_island() } else { st.pal });
+    pane(p, st, scene, r, radius, if matches!(what, What::Island(_)) { st.pal.for_island() } else { st.pal });
     p.stroke(r, radius, if st.pal.edge.is_some() { 2.0 } else { 1.0 }, st.pal.rim.0);
 }
 
 /// The tint of a piece of glass, on a plain colour where the background is set to be one.
-fn pane(p: &mut Painter, st: &State, r: Rect, radius: f32, pal: Palette) {
+fn pane(p: &mut Painter, st: &State, scene: Option<&Scene>, r: Rect, radius: f32, pal: Palette) {
+    if let Some(s) = scene {
+        s.backdrop(p, r, radius, p.size);
+    }
     if st.cfg.look.glass == Glass::Solid {
         p.fill(r, radius, pal.solid);
     }
@@ -888,7 +949,8 @@ fn source(st: &State, sh: &Shared, mut ctx: Ctx, w: &What) -> Rect {
     let n = if *w == What::Start { 0.0 } else { 2.0 };
     edge.place(screen, Seat { at: s.at + views::bar::APPS_SIDE + n * views::bar::slot(st), len: views::bar::slot(st), ..s })
 }
-fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], open: Option<&What>, screen: (f32, f32), scale: f32, scroll: f32) -> Result<(u32, u32, Vec<u8>)> {
+#[allow(clippy::too_many_arguments)]
+fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], open: Option<&What>, screen: (f32, f32), scale: f32, scroll: f32, scene: Option<(Option<&str>, Option<&str>)>) -> Result<(u32, u32, Vec<u8>)> {
     let sh = &gfx.shared;
     let mut ctx = Ctx { apps: 10, monitor: 1, w: screen.0, h: screen.1 };
     let edge = st.cfg.bar.edge;
@@ -907,8 +969,9 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], open: Option<&What>, screen: 
         }
     };
     let (pw, ph) = ((w * scale) as u32, (h * scale) as u32);
+    let scene = scene.and_then(|(wall, behind)| Scene::new(st, wall, behind, (pw, ph)));
     let px = gfx.offscreen(pw, ph, scale, |p| {
-        match st.desktops.get(&ctx.monitor) {
+        match scene.as_ref().map(|s| &s.screen).or(st.desktops.get(&ctx.monitor)) {
             Some(b) => p.image(b, p.area(), 0.0, 1.0),
             None => p.fill_gradient(p.area(), 0.0, &[(0.0, rgb(0x3a4a7a)), (1.0, rgb(0xb0688c))], true),
         }
@@ -917,7 +980,7 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], open: Option<&What>, screen: 
                 let whole = st.cfg.bar.backing == Backing::Always;
                 if whole {
                     let r = edge.place((w, h), Seat { at: -4.0, len: edge.turn((w, h)).0 + 8.0, off: -4.0, deep: layout::strip(st) + 4.0 });
-                    pane(p, st, r, 0.0, st.pal.for_island());
+                    pane(p, st, scene.as_ref(), r, 0.0, st.pal.for_island());
                     p.stroke(r, 0.0, 1.0, st.pal.rim.0);
                 }
                 // The picture only shows the part of the screen at that edge.
@@ -930,19 +993,19 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], open: Option<&What>, screen: 
                 for (i, r) in &all {
                     let (r, what) = (r.offset(cut.0 + sunk.0, cut.1 + sunk.1), What::Island(*i));
                     if !whole || edge.turn((r.w, r.h)).1 > smooth_core::tokens::BAR_HEIGHT {
-                        glass(p, st, r, views::radius(st, &what, (r.w, r.h)), &what);
+                        glass(p, st, scene.as_ref(), r, views::radius(st, &what, (r.w, r.h)), &what);
                     }
                     view(p, st, ctx, &what, r, 0.0);
                 }
                 if let Some((r, what)) = &beside {
                     let r = r.offset(cut.0, cut.1);
-                    glass(p, st, r, views::radius(st, what, (r.w, r.h)), what);
+                    glass(p, st, scene.as_ref(), r, views::radius(st, what, (r.w, r.h)), what);
                     view(p, st, ctx, what, r, scroll);
                 }
             }
             Some(x) => {
                 let r = rect(40.0, 40.0, w - 80.0, h - 80.0);
-                glass(p, st, r, views::radius(st, x, (r.w, r.h)), x);
+                glass(p, st, scene.as_ref(), r, views::radius(st, x, (r.w, r.h)), x);
                 view(p, st, ctx, x, r, scroll);
                 if let Some(f) = st.start_folder().filter(|_| *x == What::Start) {
                     let sheet = What::StartFolder(f.id);
@@ -950,7 +1013,7 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], open: Option<&What>, screen: 
                     let folder = r.center(w, h);
                     let radius = views::radius(st, &sheet, (w, h));
                     p.fill(folder, radius, st.pal.tint[0].alpha(1.0));
-                    glass(p, st, folder, radius, &sheet);
+                    glass(p, st, scene.as_ref(), folder, radius, &sheet);
                     view(p, st, ctx, &sheet, folder, scroll);
                 }
             }

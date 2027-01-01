@@ -438,8 +438,12 @@ impl Overlay {
         let backdrop = match wall {
             _ if solid => Backdrop::Solid,
             Some(b) => {
+                // Held to what the palette lets the glass show, as live glass holds what is behind it.
+                let (p, mut held) = (st.palette(self.m.id), b.bgra.clone());
+                smooth_core::color::hold(&mut held, p.dark, p.behind);
+                let b = Bitmap::new(b.w, b.h, held);
                 let l = self.gfx.layer()?;
-                l.paint(b.w as f32, b.h as f32, 1.0, |p| p.image(b, p.area(), 0.0, 1.0))?;
+                l.paint(b.w as f32, b.h as f32, 1.0, |p| p.image(&b, p.area(), 0.0, 1.0))?;
                 l.stretch()?;
                 let brush = l.brush().cast()?;
                 self.wall = Some(l);

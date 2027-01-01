@@ -6,14 +6,16 @@ use crate::effect::Effect;
 use crate::gfx::Gfx;
 use crate::springs::{run, swing};
 use smooth_motion::{Animated, Spring};
-use smooth_shapes::color::{Color, Palette};
+use smooth_shapes::color::{self, Color, Palette};
 use smooth_shapes::{rect, Rect};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 use windows::core::*;
-use windows::Foundation::{IReference, PropertyValue, TimeSpan};
-use windows::Graphics::Effects::IGraphicsEffectSource;
+use windows::Foundation::{IReference, PropertyValue, TimeSpan, TypedEventHandler};
+use windows::Graphics::Effects::{IGraphicsEffect, IGraphicsEffectSource};
+use windows::System::{DispatcherQueue, DispatcherQueueTimer};
 use windows::UI::Composition::*;
 use windows_numerics::{Vector2, Vector3};
 
@@ -90,6 +92,48 @@ fn shadow_pixels(n: u32, reach: f32, corner: f32, strength: f32, shade: Color) -
     out
 }
 
+/// A brush of what `fx` makes of its source, held to what the palette lets the glass show behind it, as `color::hold`
+/// does with a picture. Every call of `fx` makes its own effects: the compositor takes no graph that uses one twice.
+fn held(c: &Compositor, fx: impl Fn() -> Result<IGraphicsEffect>, p: &Palette) -> Result<(CompositionEffectFactory, CompositionEffectBrush)> {
+    let fx = || Ok::<_, Error>(Effect::clamped(fx()?.cast()?));
+    let graph = if p.dark {
+        // The light of each pixel, then the factor that dims it to the limit, then the pixel times that.
+        let light = Effect::gamma(fx()?.cast()?, 0.999, color::GAMMA, 0.001);
+        let grey = Effect::saturation(light.cast()?, 0.0);
+        let factor = Effect::gamma(grey.cast()?, color::dimmed_to(p.behind), -1.0 / color::GAMMA, 0.0);
+        Effect::multiply(fx()?.cast()?, factor.cast()?)
+    } else {
+        Effect::lighten(fx()?.cast()?, CompositionEffectSourceParameter::Create(h!("floor"))?.cast()?)
+    };
+    let factory = c.CreateEffectFactory(&graph)?;
+    let brush = factory.CreateBrush()?;
+    if !p.dark {
+        brush.SetSourceParameter(h!("floor"), &c.CreateColorBrushWithColor(ui_color(p.behind))?)?;
+    }
+    Ok((factory, brush))
+}
+
+/// Windows builds an effect after the call for it has returned, and says only later, while the program waits for
+/// messages, whether it could. Should it not, `sprite` gets the plain colour: never what is behind without the limit.
+fn watch(factory: CompositionEffectFactory, sprite: SpriteVisual, plain: CompositionColorBrush) -> Result<DispatcherQueueTimer> {
+    let timer = DispatcherQueue::GetForCurrentThread()?.CreateTimer()?;
+    timer.SetInterval(span(Duration::from_millis(100)))?;
+    let looks = AtomicU32::new(0);
+    timer.Tick(&TypedEventHandler::new(move |timer: Ref<DispatcherQueueTimer>, _| {
+        let looked = looks.fetch_add(1, Ordering::Relaxed);
+        let status = factory.LoadStatus()?;
+        if status == CompositionEffectFactoryLoadStatus::Pending && looked < 20 {
+            return Ok(());
+        }
+        if status != CompositionEffectFactoryLoadStatus::Success {
+            sprite.SetBrush(&plain)?;
+        }
+        timer.ok()?.Stop()
+    }))?;
+    timer.Start()?;
+    Ok(timer)
+}
+
 /// Where a piece of glass is, in physical pixels of its overlay. `ax`/`ay` say which point of it
 /// stays put while it grows: `(0.5, 1.0)` is the middle of the bottom edge.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -121,6 +165,8 @@ pub struct Glass {
     fade_until: Cell<Option<Instant>>,
     /// Blurs what other glass of the same window shows underneath.
     frost: RefCell<Option<SpriteVisual>>,
+    /// Looks after the effects of the backdrop and the frost, see `watch`.
+    watches: RefCell<[Option<DispatcherQueueTimer>; 2]>,
 }
 
 const NAMES: [&HSTRING; 5] = [h!("px"), h!("py"), h!("w"), h!("h"), h!("r")];
@@ -200,6 +246,7 @@ impl Glass {
             lifted: Cell::new((0.0, 0.0)),
             fade_until: Cell::new(None),
             frost: RefCell::new(None),
+            watches: RefCell::new([None, None]),
         })
     }
 
@@ -222,15 +269,18 @@ impl Glass {
 
     pub fn style(&self, s: &GlassStyle, p: &Palette) -> Result<()> {
         let c = &self.gfx.compositor;
+        for timer in self.watches.take().into_iter().flatten() {
+            timer.Stop()?;
+        }
         match &s.backdrop {
             Backdrop::Live => {
                 if let Ok(behind) = c.CreateHostBackdropBrush() {
                     // Raw blur washes colours out; put some life back.
-                    let src = CompositionEffectSourceParameter::Create(h!("behind"))?;
-                    let fx = Effect::saturation(src.cast::<IGraphicsEffectSource>()?, if p.dark { 1.55 } else { 1.35 });
-                    let brush = c.CreateEffectFactory(&fx)?.CreateBrush()?;
-                    brush.SetSourceParameter(h!("behind"), &behind)?;
-                    self.backdrop.SetBrush(&brush)?;
+                    let fx = || {
+                        let src = CompositionEffectSourceParameter::Create(h!("behind"))?;
+                        Ok(Effect::saturation(src.cast::<IGraphicsEffectSource>()?, if p.dark { 1.55 } else { 1.35 }))
+                    };
+                    self.limited(0, &self.backdrop, fx, (h!("behind"), &behind), p)?;
                 } else {
                     self.backdrop.SetBrush(&c.CreateColorBrushWithColor(ui_color(p.solid))?)?;
                 }
@@ -241,10 +291,11 @@ impl Glass {
         if let Some(f) = &*self.frost.borrow() {
             let live = matches!(s.backdrop, Backdrop::Live);
             if live {
-                let src = CompositionEffectSourceParameter::Create(h!("below"))?;
-                let brush = c.CreateEffectFactory(&Effect::blur(src.cast::<IGraphicsEffectSource>()?, s.shadow_reach * 0.6))?.CreateBrush()?;
-                brush.SetSourceParameter(h!("below"), &c.CreateBackdropBrush()?)?;
-                f.SetBrush(&brush)?;
+                let fx = || {
+                    let src = CompositionEffectSourceParameter::Create(h!("below"))?;
+                    Ok(Effect::blur(src.cast::<IGraphicsEffectSource>()?, s.shadow_reach * 0.6))
+                };
+                self.limited(1, f, fx, (h!("below"), &c.CreateBackdropBrush()?), p)?;
             }
             f.SetIsVisible(live)?;
         }
@@ -275,6 +326,17 @@ impl Glass {
         let (r, (dx, dy)) = (s.shadow_reach, s.shadow_drop);
         self.shadow.StartAnimation(h!("Offset"), &expr(&HSTRING::from(format!("Vector3(g.px - g.w * g.ax - {}, g.py - g.h * g.ay - {}, 0)", r - dx, r - dy)))?)?;
         self.shadow.StartAnimation(h!("Size"), &expr(&HSTRING::from(format!("Vector2(g.w + {}, g.h + {})", r * 2.0, r * 2.0)))?)
+    }
+
+    /// Puts on `sprite` what `held` makes of `source`, or the plain colour where that cannot be done.
+    fn limited(&self, slot: usize, sprite: &SpriteVisual, fx: impl Fn() -> Result<IGraphicsEffect>, source: (&HSTRING, &CompositionBackdropBrush), p: &Palette) -> Result<()> {
+        let c = &self.gfx.compositor;
+        let plain = c.CreateColorBrushWithColor(ui_color(p.solid))?;
+        let Ok((factory, brush)) = held(c, fx, p) else { return sprite.SetBrush(&plain) };
+        brush.SetSourceParameter(source.0, source.1)?;
+        sprite.SetBrush(&brush)?;
+        self.watches.borrow_mut()[slot] = Some(watch(factory, sprite.clone(), plain)?);
+        Ok(())
     }
 
     /// The tint alone, at 165 degrees.
