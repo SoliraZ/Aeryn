@@ -1528,6 +1528,16 @@ pub mod tests {
         st
     }
     #[test]
+    fn each_screen_has_the_colours_of_its_wallpaper() {
+        let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None });
+        st.hues = vec![(1, Some(Wall::plain(30.0))), (2, None)];
+        st.colour(true, None);
+        assert_eq!(st.palette(1), Palette::new(true, Some(Wall::plain(30.0)), None, st.cfg.look.tint));
+        assert_eq!(st.palette(2), Palette::new(true, None, None, st.cfg.look.tint));
+        // A screen that has not been looked at yet goes by the main one.
+        assert_eq!((st.palette(3), st.pal), (st.palette(1), st.palette(1)));
+    }
+    #[test]
     fn movement_and_saving_follow_windows_unless_told_otherwise() {
         let mut st = with(vec![]);
         for windows in [true, false] {
