@@ -264,13 +264,17 @@ fn opaque_body(strength: f32) -> f32 {
 
 /// The most of white in the dark, and of black in the light, that glass lets into what is on the screen. With more, the
 /// words on it could not be read.
-const LET_THROUGH: (f32, f32) = (0.135, 0.195);
+const LET_THROUGH: (f32, f32) = (0.3, 0.195);
+
+/// In the dark, the most light the tint of the glass may have over what is brightest behind it. A hue that would give
+/// more, such as a yellow, is made darker: the white words on it, and the nearly white grey ones, stay readable without
+/// holding back what is behind.
+const LIT: f32 = 0.108;
 
 /// The brightest thing in the dark, or darkest in the light, that glass with this much colour may show behind it.
 /// Anything beyond is held back to this grey.
 fn held_back(dark: bool, body: f32) -> Color {
-    // A thicker tint brings more of the panel's own colour, which in a yellow one is light enough to count.
-    let through = if dark { LET_THROUGH.0 - (body - 0.7).max(0.0) * 0.3 } else { LET_THROUGH.1 };
+    let through = if dark { LET_THROUGH.0 } else { LET_THROUGH.1 };
     let most = (through / (1.0 - body).max(1e-3)).min(1.0);
     let v = if dark { most } else { 1.0 - most };
     Color { r: v, g: v, b: v, a: 1.0 }
@@ -404,6 +408,10 @@ impl Palette {
                 ([rgb(0xf4f3f1); 3], rgb(0xf1f0ee))
             }
         };
+        // On dark glass the surfaces are fainter, so that white words stay readable on them with white behind.
+        if dark && !opaque {
+            (look.card, look.raised, look.track, look.badge) = (look.card.alpha(0.055), look.raised.alpha(0.1), look.track.alpha(0.075), look.badge.alpha(0.065));
+        }
         // What can show: the opaque panel, and the glass with the brightest or darkest thing behind it.
         let body = if opaque { opaque_body(strength) } else { body(strength) };
         let behind = match (opaque, dark) {
@@ -411,6 +419,13 @@ impl Palette {
             (true, true) => Color::WHITE,
             (true, false) => Color::BLACK,
         };
+        let dim_enough = |mut c: Color| {
+            while dark && !opaque && over(c.alpha(body), behind).luminance() > LIT && c.luminance() > 0.001 {
+                c = c.mix(Color::BLACK, 0.03);
+            }
+            c
+        };
+        let (panel, island) = (panel.map(dim_enough), dim_enough(island));
         let grounds: Vec<Color> = panel.iter().chain([&island]).flat_map(|&p| [p, behind.mix(p, body)]).collect();
         let on = |surface: Color| grounds.iter().map(move |&g| over(surface, g));
         // Small grey words lie on cards and in fields; on the brighter `raised` surfaces stands the text itself.
@@ -656,14 +671,17 @@ mod tests {
             assert!((a(false) - glass).abs() < 1e-5 && (a(true) - opaque).abs() < 1e-5, "{at}: {} {}", a(false), a(true));
         }
         let (dark, light) = (Palette::new(true, None, None, 0.62, false), Palette::new(false, None, None, 0.62, false));
-        assert!((dark.behind.r - 0.45).abs() < 1e-5 && (light.behind.r - 0.35).abs() < 1e-5);
+        // At the default nothing is held back in the dark. Only a thinner tint holds back what is brightest.
+        assert!(dark.behind == Color::WHITE && (light.behind.r - 0.35).abs() < 1e-5);
+        let dark = Palette::new(true, None, None, 0.3, false);
+        assert!((dark.behind.r - 0.6).abs() < 1e-5);
         // Only what is brighter than that in the dark, or darker in the light, is held back; alpha stays.
-        let mut px = [20, 100, 200, 255];
+        let mut px = [60, 200, 255, 255];
         hold(&mut px, true, dark.behind);
-        assert_eq!(px, [15, 77, 153, 255]);
+        assert_eq!(px, [38, 125, 160, 255]);
         // Dimmed as a whole, not cut channel by channel: an orange stays an orange.
         let hue = |p: [u8; 4]| rgb(u32::from_be_bytes([0, p[2], p[1], p[0]])).hsl().0;
-        assert!((hue(px) - hue([20, 100, 200, 255])).abs() < 2.0);
+        assert!((hue(px) - hue([60, 200, 255, 255])).abs() < 2.0);
         // What is dim already passes as it is.
         let mut low = [60, 30, 90, 255];
         hold(&mut low, true, dark.behind);
@@ -728,7 +746,7 @@ mod tests {
         // Within 30 degrees, also across the red: one hue, that of the whole.
         let close = Wall { zones: [350.0, 10.0, 0.0], hue: 5.0 };
         assert_eq!(hues(Palette::new(true, Some(close), None, 0.62, false)), [5.0; 3]);
-        let grey = Palette::new(true, None, None, 0.62, false);
+        let grey = Palette::new(true, None, None, 0.62, true);
         assert_eq!((grey.tint[0].alpha(1.0), grey.accent, grey.chosen), (rgb(0x1a1a1c), rgb(0xf4ead9), rgb(0xf4ead9)));
     }
 
