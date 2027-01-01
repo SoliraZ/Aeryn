@@ -3,6 +3,7 @@
 use crate::gfx::Gfx;
 use crate::reading::{reads_rtl, shown};
 use smooth_shapes::color::Color;
+use smooth_shapes::tokens::FONT;
 use smooth_shapes::{rect, Rect};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -83,7 +84,7 @@ impl Shared {
                 widths: Default::default(),
                 cut: Default::default(),
                 formats: Default::default(),
-                family: RefCell::new(("Segoe UI Variable Text".into(), "Segoe UI Variable Display".into())),
+                family: RefCell::new((FONT.text.into(), FONT.display.into())),
                 locale: Default::default(),
                 zero: Cell::new('0'),
                 round: factory.cast::<ID2D1Factory>()?.CreateStrokeStyle(&cap, None)?,
@@ -95,7 +96,7 @@ impl Shared {
     /// Empty name: the system's own typeface.
     pub fn set_family(&self, name: &str) {
         let sys = name.is_empty() || !self.has_family(name);
-        *self.family.borrow_mut() = if sys { ("Segoe UI Variable Text".into(), "Segoe UI Variable Display".into()) } else { (name.into(), name.into()) };
+        *self.family.borrow_mut() = if sys { (FONT.text.into(), FONT.display.into()) } else { (name.into(), name.into()) };
         self.formats.borrow_mut().clear();
         self.widths.borrow_mut().clear();
     }
