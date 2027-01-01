@@ -25,6 +25,8 @@ const FOOT: f32 = 36.0;
 const BAR: f32 = 48.0;
 /// The mixer needs this much, also where there are hardly any tiles.
 const MIXER: f32 = 135.0;
+/// As little as the small tiles are squeezed to before they are left as they are.
+const LEAST: f32 = 73.0;
 /// The name under a small tile.
 const NAME: f32 = 12.0;
 const SMALLEST: f32 = 10.0;
@@ -292,6 +294,8 @@ fn rows(n: usize, h: f32, gap: f32) -> f32 {
 struct Sheet {
     /// A second column, on a screen that is too low for one.
     two: bool,
+    /// The icons in the background stand there, because the first one has no room for them.
+    tray_right: bool,
     /// The place of the small tiles, which the mixer takes, and whether they do not all fit into it.
     grid: f32,
     scrolls: bool,
@@ -310,12 +314,19 @@ fn sheet(st: &State, sh: &Shared, ctx: Ctx) -> Sheet {
     let frame = PAD + END + FOOT + END;
     let room = crate::layout::room(st, ctx);
     // Decided without the mixer: opening it does not move anything.
-    let two = stacked(&[wide, bars, tiles, drives, tray]) + frame > room && ctx.w - 24.0 >= W * 2.0 + BETWEEN - PAD * 2.0 && (tiles > 0.0 || drives > 0.0);
+    let two = stacked(&[wide, bars, tiles, drives, tray]) + frame > room && ctx.w - 24.0 >= W * 2.0 + BETWEEN - PAD * 2.0 && (tiles > 0.0 || drives > 0.0 || tray > 0.0);
     let grid = if st.mixer { tiles.max(MIXER) } else { tiles };
-    let tall = |grid: f32| frame + if two { stacked(&[wide, bars, tray]).max(stacked(&[grid, drives])) } else { stacked(&[wide, bars, grid, drives, tray]) };
-    // A low screen has no room for all of them at once.
-    let fits = if tall(grid) > room { (grid - (tall(grid) - room)).max(grid.min(73.0)) } else { grid };
-    Sheet { two, grid: fits, scrolls: fits < grid - 0.5, height: tall(fits).min(room) }
+    // The icons are never squeezed: where the first column is too high with them and the second has the room, they go there.
+    let avail = room - frame;
+    let tray_right = two && tray > 0.0 && stacked(&[wide, bars, tray]) > avail && stacked(&[tiles.min(LEAST), drives, tray]) <= avail;
+    // What stands in the column of the small tiles, and what in the other.
+    let beside = |grid: f32| if tray_right { stacked(&[grid, drives, tray]) } else { stacked(&[grid, drives]) };
+    let other = if tray_right { stacked(&[wide, bars]) } else { stacked(&[wide, bars, tray]) };
+    let column = |grid: f32| if two { beside(grid) } else { stacked(&[wide, bars, grid, drives, tray]) };
+    // A low screen has no room for all of them at once. Only the column with the small tiles can give.
+    let fits = if column(grid) > avail { (grid - (column(grid) - avail)).max(grid.min(LEAST)) } else { grid };
+    let high = if two { other.max(column(fits)) } else { column(fits) };
+    Sheet { two, tray_right, grid: fits, scrolls: fits < grid - 0.5, height: (frame + high).min(room) }
 }
 
 /// The drives that can be pulled out. With more of them there would be no room for the rest.
@@ -744,10 +755,11 @@ fn main(ui: &mut Ui) {
     toggle.tip = Some(label.into());
 
     // On a low screen the small tiles and the drives stand beside what is above.
-    let (col, used) = if s.two { (&mut right, &mut false) } else { (&mut left, &mut used) };
+    let mut beside = false;
+    let (col, u) = if s.two { (&mut right, &mut beside) } else { (&mut left, &mut used) };
     // The mixer takes the place of the small tiles, so the volume control and the tray stay under the pointer.
     if s.grid > 0.0 {
-        let mut area = next(col, used, s.grid);
+        let mut area = next(col, u, s.grid);
         if st.mixer {
             ui.text(label, area.cut_top(28.0).inset(4.0, 0.0), 12.5, 600, c.dim);
             ui.out.body = Some((area, session_height(st)));
@@ -759,7 +771,7 @@ fn main(ui: &mut Ui) {
         }
     }
     if !drives(st).is_empty() {
-        let mut area = next(col, used, rows(drives(st).len(), 52.0, 8.0));
+        let mut area = next(col, u, rows(drives(st).len(), 52.0, 8.0));
         for d in drives(st) {
             drive(ui, area.cut_top(52.0), d);
             area.cut_top(8.0);
@@ -768,9 +780,9 @@ fn main(ui: &mut Ui) {
 
     let icons = tray(st);
     if !icons.is_empty() {
-        let col = &mut left;
         // In one column it follows whatever came last.
-        col.cut_top(PAD);
+        let (col, u) = if s.tray_right { (&mut right, &mut beside) } else { (&mut left, &mut used) };
+        let mut col = next(col, u, 38.0 + rows(icons.len().div_ceil(TRAY_COLS), 44.0, 8.0));
         let mut heading = col.cut_top(30.0).inset(4.0, 0.0);
         col.cut_top(8.0);
         let label = tr("Pin icons");
@@ -1364,5 +1376,65 @@ mod tests {
         let (area, whole) = out.body.unwrap();
         let list = easel.draw(&st, ctx, (area.w, whole), |ui| body(ui, Quick::Main));
         assert!(area.h < whole && list.spots.last().unwrap().r.bottom() == whole);
+    }
+
+    #[test]
+    fn icons_in_the_background_are_never_squeezed() {
+        use crate::ui::tests::{state, Easel};
+        let easel = Easel::new();
+        let sh = &easel.gfx.shared;
+        for (w, h, n) in [(853.0, 480.0, 14), (910.0, 512.0, 20), (960.0, 540.0, 28), (1024.0, 576.0, 28), (853.0, 480.0, 28)] {
+            let mut st = state();
+            for i in 0..n {
+                let mut icon = smooth_platform::tray::Icon::default();
+                icon.pin_key = format!("app{i}");
+                icon.image = Some(std::sync::Arc::new(smooth_platform::image::Pixels { w: 1, h: 1, bgra: vec![0; 4] }));
+                st.tray.push(icon);
+            }
+            let ctx = Ctx { apps: 0, monitor: 0, w, h };
+            let size = size(&st, sh, ctx, Quick::Main);
+            assert!(size.1 <= h - 24.0);
+            let out = easel.draw(&st, ctx, size, |ui| draw(ui, Quick::Main));
+            let foot = out.spots.last().unwrap().r.y;
+            let icons: Vec<_> = out.spots.iter().filter(|s| matches!(s.act, Act::Tray(_))).collect();
+            assert_eq!(icons.len(), n);
+            assert!(icons.iter().all(|s| s.r.h == 44.0 && s.r.bottom() <= foot), "{w}x{h}, {n}: {:?}", icons.last().map(|s| s.r));
+        }
+    }
+    /// Every language, without switching to it: other tests count on English.
+    #[test]
+    fn no_word_under_a_small_tile_is_cut_apart() {
+        let easel = crate::ui::tests::Easel::new();
+        let sh = &easel.gfx.shared;
+        let names = [
+            "Quiet",
+            "Focus",
+            "Ailune dark",
+            "Ailune light",
+            "Screenshot",
+            "Colour picker",
+            "Night light",
+            "Windows dark",
+            "Airplane mode",
+            "Hotspot",
+            "Battery saver",
+            "Muted",
+            "Microphone",
+            "Cast",
+            "Project",
+            "Accessibility",
+        ];
+        let lang = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/src/lang");
+        let mut long = vec![];
+        for file in std::fs::read_dir(lang).unwrap().flatten() {
+            let text = std::fs::read_to_string(file.path()).unwrap();
+            for line in text.lines() {
+                let Some((_, word)) = line.split_once(" = ").filter(|(key, _)| names.contains(key)) else { continue };
+                if !fits(sh, word, cells(SMALL_COLS).1) {
+                    long.push(format!("{}: {word}", file.file_name().to_string_lossy()));
+                }
+            }
+        }
+        assert!(long.is_empty(), "{long:#?}");
     }
 }
