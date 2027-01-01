@@ -201,7 +201,7 @@ pub enum Drawn {
     /// Name to take a letter from while there is no icon.
     Letter(String),
     Dot(Color),
-    /// The mark of Start.
+    /// The mark of Start, that of Ailune.
     Mark,
     /// The same as four plain squares.
     Squares,
@@ -598,19 +598,45 @@ pub fn draw_sprite(p: &Painter, c: &Palette, d: &Drawn, r: Rect) {
         Drawn::Icon(b, o) => p.image_fit(b, r, *o),
         Drawn::Letter(n) => letter(p, c, n, r),
         Drawn::Dot(col) => p.fill(r, r.h / 2.0, *col),
-        // Four drops around a point, or four squares; the same in every language.
-        Drawn::Mark | Drawn::Squares => {
+        // In the colour of the text, and the same in every language.
+        Drawn::Mark => p.contours(&ailune(r.h), r, c.text),
+        Drawn::Squares => {
             for (dx, dy) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
                 let s = r.h * 0.285;
-                let q = rect(r.cx() + if dx < 0.0 { -s - 1.0 } else { 1.0 }, r.cy() + if dy < 0.0 { -s - 1.0 } else { 1.0 }, s, s);
-                let (round, colour) = match d {
-                    Drawn::Squares => (0.0, c.text),
-                    _ => (s * 0.38, if (dx * dy > 0.0) != p.mirrored() { c.accent } else { c.accent.mix(c.text, 0.55) }),
-                };
-                p.fill(q, round, colour);
+                p.fill(rect(r.cx() + if dx < 0.0 { -s - 1.0 } else { 1.0 }, r.cy() + if dy < 0.0 { -s - 1.0 } else { 1.0 }, s, s), 0.0, c.text);
             }
         }
     }
+}
+
+/// The sign of Ailune, two blades of a wing.
+const AILUNE: &str = include_str!("../assets/ailune-bar.svg");
+
+/// Its outlines as points, in a square of `size`. The file has one path, of `M`, `C` and `Z` with absolute numbers, on a
+/// grid of 100.
+fn ailune(size: f32) -> Vec<Vec<(f32, f32)>> {
+    const STEPS: u8 = 16;
+    let path = AILUNE.split_once(" d=\"").and_then(|(_, d)| d.split_once('"')).map_or("", |(d, _)| d);
+    let k = size / 100.0;
+    let mut all = vec![];
+    for figure in path.split('M').skip(1) {
+        let mut curves = figure.trim_end_matches('Z').split('C');
+        let numbers = |s: &str| s.split(' ').filter_map(|n| n.parse().ok()).collect::<Vec<f32>>();
+        let Some(&[x, y]) = curves.next().map(numbers).as_deref() else { continue };
+        let mut points = vec![(x * k, y * k)];
+        for curve in curves {
+            for &[x1, y1, x2, y2, x3, y3] in numbers(curve).as_chunks::<6>().0 {
+                let (x0, y0) = points.last().map_or((0.0, 0.0), |p| *p);
+                points.extend((1..=STEPS).map(|i| {
+                    let t = f32::from(i) / f32::from(STEPS);
+                    let [a, b, c, d] = [(1.0 - t).powi(3), 3.0 * t * (1.0 - t).powi(2), 3.0 * t * t * (1.0 - t), t * t * t];
+                    (a * x0 + (b * x1 + c * x2 + d * x3) * k, a * y0 + (b * y1 + c * y2 + d * y3) * k)
+                }));
+            }
+        }
+        all.push(points);
+    }
+    all
 }
 
 /// `1,5 GB` style, short.
@@ -641,6 +667,18 @@ pub mod tests {
     use smooth_core::edit::{Preedit, TextBox};
     use windows::System::DispatcherQueueController;
     use windows::Win32::System::WinRT::*;
+
+    #[test]
+    fn the_sign_of_ailune_has_two_whole_blades_inside_its_square() {
+        let blades = ailune(100.0);
+        assert_eq!(blades.len(), 2);
+        // Each is a start and two curves that end where they began.
+        for blade in blades {
+            assert_eq!(blade.len(), 33);
+            assert_eq!(blade[0], blade[32]);
+            assert!(blade.iter().all(|p| (0.0..=100.0).contains(&p.0) && (0.0..=100.0).contains(&p.1)), "{blade:?}");
+        }
+    }
 
     /// Draws views out of sight, to see what they record.
     pub struct Easel {

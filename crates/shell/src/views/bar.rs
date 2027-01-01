@@ -22,6 +22,8 @@ use smooth_platform::tray::Pace;
 pub const PILL_H: f32 = 46.0;
 /// What the apps island keeps at each of its two ends, on top of what a slot keeps around its icon.
 pub const APPS_SIDE: f32 = 7.0;
+/// The sign of Ailune on the Start button.
+const MARK: f32 = 22.0;
 /// How far a dot or line below an icon reaches from the edge of the island, and how thick it is.
 const DOT_OFF: f32 = 2.0;
 const DOT: f32 = 3.0;
@@ -1047,7 +1049,8 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
                 StartButton::Picture => st.cfg.bar.icons.get(START).and_then(|p| st.icon(p)).map_or(Drawn::Mark, |b| Drawn::Icon(b, 1.0)),
                 _ => Drawn::Mark,
             };
-            ui.out.sprites.push(Sprite { key: START.into(), r: a.center(icon, icon), draw, badge: None, magnify: true });
+            let size = if matches!(draw, Drawn::Mark) { MARK } else { icon };
+            ui.out.sprites.push(Sprite { key: START.into(), r: a.center(size, size), draw, badge: None, magnify: true });
             let s = ui.spot(a, tr("Start"), 11.0, Act::Toggle(What::Start));
             s.alt = Act::Open(What::Menu(Menu::System));
             s.pic = Some(START.into());
