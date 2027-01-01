@@ -39,9 +39,18 @@ wallpaper, and the one that covers the most of it. Within 30 degrees of each oth
 with little or no colour (the channels of its pixels less than 4.5 % apart on average) gets the neutral look. An accent chosen by hand, from Windows or from an album cover stands in for the accent only. A panel has
 three colours at 165 degrees, an island of the bar one.
 
-The tint of the glass is nearly opaque, and the setting of the tint only moves it between 86 and 99 %. The lightness of accents and grey words
-is walked until they are readable, on the opaque panel and on the glass over black or white. The tests in `shapes/color.rs` measure that: 4.5
-for words, 3 for signs. In the light look the accent often stays under 4.5, so small words use `accent_text`, which falls back to the colour of
+On glass the tint is 70 % opaque at the default, and its setting moves it between 50 and 97 % (`color::body`). That alone would not keep
+the words readable: white text over a white window behind a 70 % tint has little more than 3. So the blurred picture behind is held to a
+grey (`Palette::behind`): in the dark nothing brighter than it shows, in the light nothing darker, channel by channel, and what is within
+passes as it is. At the default that is 45 % of white and 35 % of white; the thinner the tint, the more is held back, so that the glass
+never lets in more than the words can bear. A strong colour beyond the limit therefore shows with a shifted hue, orange towards olive in
+the dark.
+
+Where nothing is meant to shine through (the plain panel, transparency off in Windows, saved power) the tint is as it was before:
+92.4 % at the default, between 86 and 99 %, and nothing is held back (`Palette::new` with `opaque`). A contrast theme has its own colours.
+
+The lightness of accents and grey words is walked until they are readable, on the opaque panel and on the glass over what it may show.
+The tests in `shapes/color.rs` measure that: 4.5 for words, 3 for signs. In the light look the accent often stays under 4.5, so small words use `accent_text`, which falls back to the colour of
 the text.
 
 ## One screen
@@ -70,7 +79,8 @@ set**: x, y, width, height, corner radius. The springs run on those numbers. The
 changes, because none of them has a size of its own.
 
 Three backdrops: *live* (blurred windows behind, from the host backdrop brush), *wallpaper* (a blurred picture painted once, the
-cheapest that still looks like glass) and *solid* (also used when Windows is told to show no transparency). Before version 2004 of
+cheapest that still looks like glass) and *solid* (also used when Windows is told to show no transparency). The first two are held to
+`Palette::behind`: the live one by a blend in the effect graph (`compose/glass.rs`), the picture before it is painted (`color::hold`). Before version 2004 of
 Windows 10 there is no *live*, and the wallpaper stands in. From there to Windows 11 it needs a call without documentation
 (`util::see_behind`).
 
@@ -642,6 +652,8 @@ Every file is written next to the old one and then swapped in, so a power cut le
 - `smooth --try` starts beside the taskbar and takes no keys.
 - `smooth --render <view> out.png [light] [pl|ru] [scale=1.5] [scroll=300] [set=status.seconds=true] [wall=picture.jpg]` paints one view with made-up data and no window: `bar`, `home`,
   `month`, `calendar`, `notes`, `notes-many`, `note`, `start`, `start-insert`, `start-new-folder`, `start-folders`, `start-folder`, `start-rename`, `search`, `clips`, `clips-pictures`, `clips-large`, `shot`, `quick`, `wifi`, `sound`, `weather`, `switcher`, `settings-look`, `widget-ai`, `pill-timer`, `pill-weather`, `pill-music-lyrics`, `lyrics`, `bar-quiet`, `update`, `updating`…
+  With `glass` the picture stays sharp and every panel shows under it what its backdrop would: `behind` stands for what is on the screen
+  behind, such as a window in front of the wallpaper of `wall`. The blur is our own, not that of Windows.
 - `smooth --render layers <folder> <view>…` takes views apart: the content without the glass, icons on their own, and `layers.json` with where it all goes.
   Views can have a value there, such as `pill-volume:0.4` or `search:timer 10`. Pictures and the film are put together from these.
 - `AILUNE_HOME` is the data folder. Two copies with different folders can run at once.
