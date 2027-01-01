@@ -114,7 +114,8 @@ foreach ($variant in $Variants) {
     }
     Write-Host "$variant done: $(@(Get-ChildItem -LiteralPath $folder -Filter *.png).Count) pictures"
 }
-$cut | Set-Content -LiteralPath (Join-Path $OutDir 'cut-texts.txt') -Encoding utf8
+# Handed over as a value: an empty pipeline would leave the list of an earlier run in place.
+Set-Content -LiteralPath (Join-Path $OutDir 'cut-texts.txt') -Value $cut -Encoding utf8
 
 Write-Host "Written to $OutDir"
 Write-Host "$($cut.Count) lines in cut-texts.txt"
