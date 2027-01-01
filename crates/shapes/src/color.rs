@@ -203,6 +203,10 @@ fn accent_of(dark: bool, hue: f32, marks: &[Color]) -> (Color, Color) {
         while Color::from_hsl(h, 1.0, l).contrast(on) < 9.5 && l < 0.9 {
             l += 0.01;
         }
+        // A hue far from that of the panel, or a thin tint, asks for more.
+        while least(Color::from_hsl(h, 1.0, l), marks) < 3.0 && l < 1.0 {
+            l += 0.01;
+        }
         return (Color::from_hsl(h, 1.0, l), on);
     }
     let mut l = 0.62;
