@@ -66,6 +66,13 @@ foreach ($name in -split $menus) { $all["menu-$name"] = @("menu-$name") }
 # The same views under other conditions.
 $all['quick-contrast'] = @('quick', 'contrast')
 $all['settings-bar-contrast'] = @('settings-bar', 'contrast')
+# The glass of a small pill has to stay where it is while a ring shows on it.
+foreach ($name in 'rest', 'volume', 'light') {
+    foreach ($rest in 'dot', 'greeting') {
+        $all["bar-$name-$rest"] = @("bar-$name", "set=pill.at_rest=`"$rest`"")
+        $all["bar-$name-$rest-at-top"] = @("bar-$name", "set=pill.at_rest=`"$rest`"", 'set=bar.edge="top"')
+    }
+}
 foreach ($edge in 'top', 'left', 'right') {
     $all["bar-at-$edge"] = @('bar', "set=bar.edge=`"$edge`"")
     $all["home-at-$edge"] = @('bar', 'open=home', "set=bar.edge=`"$edge`"")

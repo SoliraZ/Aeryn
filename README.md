@@ -3,7 +3,7 @@
 <p align="center"><a href="CHANGELOG-AILUNE.md">What is new</a> · <a href="CONTRIBUTING.md">Changing it</a></p>
 
 **Ailune is a modified version of [Smooth](https://github.com/fursonek/smooth)**, changed since December 2026. It starts from
-Smooth 0.7.1 and goes its own way, mostly in how it looks. It installs beside Smooth and keeps its own settings.
+Smooth 0.7.2 and goes its own way, mostly in how it looks. It installs beside Smooth and keeps its own settings.
 
 Ailune takes the place of the taskbar, the Start menu, Alt+Tab and the quick settings. It is one native program
 written in Rust, drawn by the compositor that Windows itself uses. No browser engine, no background service, no account.

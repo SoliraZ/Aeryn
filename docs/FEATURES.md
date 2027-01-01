@@ -34,7 +34,7 @@ Every change that adds, moves or removes a feature changes this list in the same
 
 | Need | What answers it | Trigger | Settings | Files |
 |---|---|---|---|---|
-| Get back something copied | Clipboard list, pinned items, encrypted on disk | <kbd>Win</kbd>+<kbd>V</kbd> | `general.clips_key`, `feeds.clipboard`, `feeds.remember`, `feeds.forget_days`, `feeds.skip_secrets` | `core/stash`, `core/secrets`, `platform/clipboard`, `platform/vault`, `shell/clips` |
+| Get back something copied | Clipboard list, pinned items, encrypted on disk; the bin clears what the list shows | <kbd>Win</kbd>+<kbd>V</kbd> | `general.clips_key`, `feeds.clipboard`, `feeds.remember`, `feeds.forget_days`, `feeds.skip_secrets` | `core/stash`, `core/secrets`, `platform/clipboard`, `platform/vault`, `shell/clips` |
 | Move files around | Drop on the pill, drag out again | drag | `home.stash` | `shell/drop`, `shell/take` |
 | Use a screenshot | Card in the pill, draw on it | taking one | `alerts.shots` | `shell/clips`, `shell/views/clips` |
 | Text or link out of a picture | Text recognition, QR code | menu in the list | — | `platform/ocr`, `core/qr` |
@@ -56,7 +56,7 @@ Every change that adds, moves or removes a feature changes this list in the same
 | Need | What answers it | Trigger | Settings | Files |
 |---|---|---|---|---|
 | Control what plays | Pill, player, controls on previews, lyrics | hover, click | `home.media`, `home.new_songs`, `pill.music`, `pill.player`, `pill.lyrics`, `look.album_colour` | `platform/media`, `core/lyrics` |
-| Set the volume | Wheel over the pill, volume per app, output | wheel, <kbd>Win</kbd>+<kbd>Ctrl</kbd>+<kbd>V</kbd> | `general.media_keys`, `quick.chime`, `bar.wheel` | `platform/audio`, `core/bubble`, `core/wheel` |
+| Set the volume | Wheel over the pill (a line, or a ring in a small pill), volume per app, output | wheel, <kbd>Win</kbd>+<kbd>Ctrl</kbd>+<kbd>V</kbd> | `general.media_keys`, `quick.chime`, `bar.wheel` | `platform/audio`, `core/bubble`, `core/wheel` |
 | Know who is listening or watching | Microphone, camera, shared screen | by itself | `alerts.quiet_shared` | `platform/privacy` |
 
 ## Telling and not disturbing
@@ -74,7 +74,7 @@ Every change that adds, moves or removes a feature changes this list in the same
 |---|---|---|---|---|
 | Switch common things | Quick settings tiles: network, Bluetooth, sound, power, VPN, quiet, focus, theme, screenshot, colour picker, night light, dark mode, airplane, hotspot, battery saver, microphones, cast, project, accessibility | <kbd>Win</kbd>+<kbd>A</kbd> | `quick.tiles`, `quick.percent` | `platform/net`, `platform/vpn`, `platform/hotspot`, `platform/night`, `platform/power`, `platform/headset`, `core/night`, `shell/views/quick`, `shell/pick` |
 | Eject a drive | Line in quick settings | plugging in | `quick.drives` | `platform/drives` |
-| Reach other programs' tray icons | Quick settings, pinned on the bar, arrow | <kbd>Win</kbd>+<kbd>B</kbd> | `bar.tray_*`, `bar.by_tray` | `platform/tray`, `core/tray_menu` |
+| Reach other programs' tray icons | Quick settings, pinned on the bar (several of one program, too), arrow | <kbd>Win</kbd>+<kbd>B</kbd> | `bar.tray_*`, `bar.by_tray` | `platform/tray`, `core/tray_menu` |
 | Watch the load | Memory, processor, graphics, disk, network islands | click | `bar.meters`, `bar.disk`, `bar.drive`, `bar.gpu`, `bar.card`, `bar.adapter`, `bar.bits` | `platform/stats`, `platform/gpu`, `platform/counters`, `core/stats`, `core/gpu`, `core/flow` |
 | Change the keyboard language | Island by the status | click, wheel | `status.keyboard`, `status.keyboard_pill` | `platform/keyboard`, `core/keyboard` |
 

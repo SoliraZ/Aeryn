@@ -6,7 +6,7 @@ Smooth.
 
 ## 0.1.0
 
-The first version of Ailune, made from Smooth 0.7.1.
+The first version of Ailune, made from Smooth 0.7.2.
 
 ### New
 
@@ -27,3 +27,19 @@ The first version of Ailune, made from Smooth 0.7.1.
 - On a new installation, app icons on the bar are 18 pixels and closer together. An existing settings file keeps its icon size, 26 if you never changed it; the slider in Settings changes it.
 - The Start button has the sign of Ailune, a wing. Squares, your own picture or no button are still there to choose.
 - Numbers on app icons are cream in the dark and plum in the light instead of red.
+
+### Repaired, with Smooth 0.7.2
+
+Ailune has all the repairs of that version, more than 160. Those you are most likely to notice:
+
+- A bar at rest no longer keeps the processor busy because of animations that never ended.
+- A window chosen on the bar or in Alt+Tab comes to the front, and clicking an app goes through all of its windows.
+- Windows and icons that were missing on the bar are found, and the bar stays on the desktop with a full-screen window behind it.
+- Maximised windows leave no gap for the hidden taskbar of Windows, nor next to a bar that is right at the edge of the screen.
+- The bar waits for the graphics when Windows starts, and comes back after the graphics card was reset.
+- Turning the volume over a small pill shows a ring, and the islands beside it stay where they are.
+- Volume, brightness, VPNs, Wi-Fi, airplane mode and headsets are right in more cases.
+- Reminders come on time, and a notification stays while you point at it.
+- Passwords in addresses and private keys are kept out of the clipboard list. The bin under Win+V only clears what the list shows.
+- The calculator and the words for timers and appointments make fewer mistakes, in several languages.
+- If an update fails, the version you had is put back.
