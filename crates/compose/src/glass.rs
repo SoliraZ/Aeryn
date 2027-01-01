@@ -94,6 +94,7 @@ fn shadow_pixels(n: u32, reach: f32, corner: f32, strength: f32, shade: Color) -
 /// A brush of what `fx` makes of its source, held to what the palette lets the glass show behind it, as `color::hold`
 /// does with a picture. Every call of `fx` makes its own effects: the compositor takes no graph that uses one twice.
 fn held(c: &Compositor, fx: impl Fn() -> Result<IGraphicsEffect>, p: &Palette) -> Result<(CompositionEffectFactory, CompositionEffectBrush)> {
+    let fx = || Ok::<_, Error>(Effect::clamped(fx()?.cast()?));
     let graph = if p.dark {
         // The light of each pixel, then the factor that dims it to the limit, then the pixel times that.
         let light = Effect::gamma(fx()?.cast()?, 0.999, color::GAMMA, 0.001);

@@ -280,19 +280,20 @@ fn held_back(dark: bool, body: f32) -> Color {
 pub const GAMMA: f32 = 2.2;
 
 /// In the dark, the most a colour behind the glass keeps of its brightness, as a grey of the same light would be
-/// written. A strong colour lets more through the tint than that grey, so it stays under `behind` by this much.
+/// written. A strong colour lets more through the tint than that grey, so it stays under `behind` by this much. Where
+/// white itself may show, nothing is dimmed.
 pub fn dimmed_to(behind: Color) -> f32 {
-    behind.r * 0.85
+    if behind.r >= 1.0 {
+        1.0
+    } else {
+        behind.r * 0.85
+    }
 }
 
 /// Hold a blurred picture to `behind` of a palette, as the live glass does with what is behind it. In the dark the
 /// three channels of a pixel that is too bright are dimmed by one factor, so that it keeps its hue; in the light every
 /// channel that is too dark is raised.
 pub fn hold(bgra: &mut [u8], dark: bool, behind: Color) {
-    // Nothing is held back of what is behind a panel that is meant to be opaque.
-    if dark && behind.r >= 1.0 {
-        return;
-    }
     let (to, floor) = (dimmed_to(behind), (behind.r * 255.0).round() as u8);
     let light: [f32; 256] = std::array::from_fn(|i| (i as f32 / 255.0).powf(GAMMA));
     for p in bgra.as_chunks_mut::<4>().0 {

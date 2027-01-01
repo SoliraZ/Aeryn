@@ -37,6 +37,14 @@ impl Effect {
         let values = colour().into_iter().chain(colour()).chain(colour()).chain(alpha).chain([Value::Bool(true)]).collect();
         Effect { id: CLSID_D2D1GammaTransfer, values, sources: vec![source] }.into()
     }
+    /// Every colour channel kept between 0 and 1, as a picture keeps it. Between two effects a saturated colour has
+    /// channels outside of that.
+    pub fn clamped(source: IGraphicsEffectSource) -> IGraphicsEffect {
+        // The linear transfer that changes nothing, with its output clamped: intercept, slope, disabled.
+        let channel = |off: bool| [Value::F32(0.0), Value::F32(1.0), Value::Bool(off)];
+        let values = [false, false, false, true].into_iter().flat_map(channel).chain([Value::Bool(true)]).collect();
+        Effect { id: CLSID_D2D1LinearTransfer, values, sources: vec![source] }.into()
+    }
     /// The two multiplied, channel by channel.
     pub fn multiply(source: IGraphicsEffectSource, by: IGraphicsEffectSource) -> IGraphicsEffect {
         Effect::blend(source, by, D2D1_BLEND_MODE_MULTIPLY)
