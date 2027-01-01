@@ -227,7 +227,7 @@ impl Palette {
                 rim: (Color::WHITE.alpha(0.7), Color::WHITE.alpha(0.21)),
                 edge: None,
                 good: rgb(0x16a34a),
-                warn: rgb(0xb45309),
+                warn: rgb(0x92400e),
                 bad: look.alert,
             }
         }
@@ -303,6 +303,11 @@ mod tests {
             for dark in [true, false] {
                 let p = Palette::new(dark, vivid(Color::from_hsl(h as f32, 0.9, 0.4)), 0.7);
                 let on = |c: Color, below: Color| below.mix(c.alpha(1.0), c.a);
+                // Warnings are words too, written on the cards.
+                for (name, c) in [("warn", p.warn), ("bad", p.bad)] {
+                    let seen = c.contrast(on(p.card, p.solid));
+                    assert!(seen >= 4.5, "hue {h} dark {dark} {name}: {seen}");
+                }
                 for below in [p.solid, on(p.card, p.solid), on(p.well, p.solid)] {
                     let (dim, faint) = (on(p.dim, below).contrast(below), on(p.faint, below).contrast(below));
                     assert!(faint >= 4.5, "hue {h} dark {dark}: {faint}");
