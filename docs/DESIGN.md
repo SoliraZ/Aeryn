@@ -43,9 +43,10 @@ three colours at 165 degrees, an island of the bar one.
 What is lit or chosen takes a second colour of the wallpaper (`Wall::lit`), so that it stands out from the panel: the accent, and in the dark
 the cream of what is chosen. The panel and the grey words keep the first hue. A second colour has to cover enough of the picture (the
 colourfulness of its pixels, over the whole picture, adds up to 3 % of it), be a clear colour there (0.3 on average, so that a pale tint
-does not become a loud accent), be neither near black nor near white, and lie at least 50 degrees from the first hue and 25 from each of the
+does not become a loud accent), be neither near black nor near white, and lie at least 50 degrees from the first hue and 20 from each of the
 three of the panel. Of several, the one with the most of both is taken: how much there is of it, times how far it is from the first, up to
-120 degrees. A picture without such a colour lights its first one, as before. An accent chosen by hand, from Windows or from an album cover
+120 degrees. Where another comes within three quarters of that, the one farther from the first is taken, so that two about equal do not
+change places between screens that cut the picture differently. A picture without such a colour lights its first one, as before. An accent chosen by hand, from Windows or from an album cover
 stands in for the accent only.
 
 On glass the tint is 70 % opaque at the default, and its setting moves it between 50 and 97 % (`color::body`).

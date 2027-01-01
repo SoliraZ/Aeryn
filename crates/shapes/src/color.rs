@@ -143,7 +143,7 @@ impl Hues {
 fn second(rgba: &[u8], first: f32, panel: &[f32]) -> Option<f32> {
     // Colours close to black or white are not seen as such.
     let h = Hues::of(rgba, 0.18..=0.9);
-    (0..36)
+    let found: Vec<(f32, f32, f32)> = (0..36)
         .filter(|&i| h.weight[i] > 0.0 && h.smooth(i) >= h.smooth((i + 1) % 36) && h.smooth(i) >= h.smooth((i + 35) % 36))
         .filter_map(|i| {
             // The colour as a whole, with what lies within 25 degrees on either side.
@@ -152,12 +152,15 @@ fn second(rgba: &[u8], first: f32, panel: &[f32]) -> Option<f32> {
             let hue = h.mean(i).hsl().0;
             let far = apart(first, hue).abs();
             // A few dots are not a colour of the picture, and a pale tint made into an accent would shout.
-            let stands_out = share >= 0.03 && strength >= 0.3 && far >= 50.0 && panel.iter().all(|&p| apart(p, hue).abs() >= 25.0);
+            let stands_out = share >= 0.03 && strength >= 0.3 && far >= 50.0 && panel.iter().all(|&p| apart(p, hue).abs() >= 20.0);
             // Much of it counts, and so does being far from the first, up to a third of the circle.
-            stands_out.then(|| (share * far.min(120.0), hue))
+            stands_out.then(|| (share * far.min(120.0), far, hue))
         })
-        .max_by(|a, b| a.0.total_cmp(&b.0))
-        .map(|(_, hue)| hue)
+        .collect();
+    // Two that are about equal would change places from one screen to the next, whose shape cuts the picture in another
+    // way. The one farther from the first is taken then.
+    let best = found.iter().map(|f| f.0).fold(0.0, f32::max);
+    found.into_iter().filter(|f| f.0 >= best * 0.75).max_by(|a, b| a.1.total_cmp(&b.1)).map(|f| f.2)
 }
 
 /// Same hue, in the range where it works as an accent on dark and light glass.
@@ -893,6 +896,14 @@ mod tests {
     fn of_two_second_colours_the_larger_is_lit() {
         assert_eq!(lit(&[(PURPLE, 60), (0x20a060, 12), (ORANGE, 28)]).0, 26.0);
         assert_eq!(lit(&[(PURPLE, 60), (0x20a060, 28), (ORANGE, 12)]).0, 150.0);
+    }
+
+    #[test]
+    fn of_two_about_as_large_the_farther_one_is_lit() {
+        // The orange covers more, the green is farther from the purple: first a little ahead for the orange, then for the green.
+        for (green, orange) in [(18, 22), (22, 18)] {
+            assert_eq!(lit(&[(PURPLE, 60), (0x20a060, green), (ORANGE, orange)]).0, 150.0);
+        }
     }
 
     #[test]
