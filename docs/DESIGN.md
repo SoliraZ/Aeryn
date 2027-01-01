@@ -35,7 +35,7 @@ own and move over one redesign at a time, and so does the bar, which is not yet 
 
 Each screen has a `Palette` of its own (`State::palette`), made from `Wall`: the hue of the top left, the middle and the bottom right of its
 wallpaper, and the one that covers the most of it. Within 30 degrees of each other the panel takes that last one everywhere, and a picture
-without colour gets the neutral look. An accent chosen by hand, from Windows or from an album cover stands in for the accent only. A panel has
+with little or no colour (the channels of its pixels less than 4.5 % apart on average) gets the neutral look. An accent chosen by hand, from Windows or from an album cover stands in for the accent only. A panel has
 three colours at 165 degrees, an island of the bar one.
 
 The tint of the glass is nearly opaque, and the setting of the tint only moves it between 86 and 99 %. The lightness of accents and grey words

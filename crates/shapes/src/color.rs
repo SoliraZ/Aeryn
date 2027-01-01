@@ -139,12 +139,25 @@ pub struct Wall {
     pub hue: f32,
 }
 
+/// A picture whose pixels are on average less colourful than this is a grey one, even with a cast that has a hue.
+const GREY: f32 = 0.045;
+
+/// How far the pixels are from grey, on average, 0 to 1. Unlike saturation it stays low in the very dark and very light.
+fn colourfulness(rgba: &[u8]) -> f32 {
+    let spread = |p: &[u8; 4]| (p[0].max(p[1]).max(p[2]) - p[0].min(p[1]).min(p[2])) as u64;
+    let (sum, n) = rgba.as_chunks::<4>().0.iter().filter(|p| p[3] > 128).fold((0, 0u64), |(sum, n), p| (sum + spread(p), n + 1));
+    sum as f32 / (n.max(1) * 255) as f32
+}
+
 impl Wall {
     pub const fn plain(hue: f32) -> Wall {
         Wall { zones: [hue; 3], hue }
     }
-    /// `None` for a picture without any colour. A part of it without colour takes the hue of the whole.
+    /// `None` for a picture with little or no colour. A part of it without colour takes the hue of the whole.
     pub fn of(rgba: &[u8], width: usize) -> Option<Wall> {
+        if colourfulness(rgba) < GREY {
+            return None;
+        }
         let hue = accent(rgba)?.hsl().0;
         let height = rgba.len() / 4 / width.max(1);
         let zones = [0.0f32, 0.3, 0.6].map(|from| {
@@ -609,6 +622,36 @@ mod tests {
         assert_eq!(Wall::of(&[255; 400], 10), None);
         assert_eq!(Wall::of(&[], 0), None);
     }
+    /// A square picture of stripes in these colours.
+    fn striped(colours: &[u32]) -> Option<Wall> {
+        let row: Vec<u8> = (0..30)
+            .flat_map(|x| {
+                let c = colours[x * colours.len() / 30];
+                [(c >> 16) as u8, (c >> 8) as u8, c as u8, 255]
+            })
+            .collect();
+        Wall::of(&row.repeat(30), 30)
+    }
+
+    #[test]
+    fn a_grey_picture_with_a_cast_has_no_colour() {
+        // Columns of one blue, 128 of 255 from grey, among plain grey ones: two of 30 are under the threshold, three over.
+        let blue = |n: usize| striped(&std::array::from_fn::<u32, 30, _>(|i| if i < n { 0x4080c0 } else { 0x808080 }));
+        assert_eq!(blue(2), None);
+        assert!(blue(3).is_some());
+        // Fog with a blue cast in places, such as a pale sculpture before a grey wall: a hue, but hardly any colour.
+        assert_eq!(striped(&[0x8e8e8e, 0x68787f, 0xb4b4b4]), None);
+        assert!(accent(&[0x68, 0x78, 0x7f, 255].repeat(100)).is_some());
+    }
+
+    #[test]
+    fn a_sober_picture_keeps_its_hue() {
+        let forest = striped(&[0x12261a, 0x1c3420, 0x0a100c]).unwrap();
+        assert!((100.0..160.0).contains(&forest.hue), "{}", forest.hue);
+        let sand = striped(&[0xc2b280, 0xd6c696, 0xa89870]).unwrap();
+        assert!((30.0..60.0).contains(&sand.hue), "{}", sand.hue);
+    }
+
     #[test]
     fn a_contrast_theme_stays_readable() {
         let theme = |[window, text, highlight, highlight_text, link]: [u32; 5]| Contrast {
