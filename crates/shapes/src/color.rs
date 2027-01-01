@@ -1,4 +1,5 @@
 //! Colours: the accent taken from the wallpaper and the palettes built from it.
+use crate::tokens::AILUNE;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -171,6 +172,8 @@ pub struct Palette {
 
 impl Palette {
     pub fn new(dark: bool, accent: Color, strength: f32) -> Self {
+        // What does not follow the wallpaper comes from the design.
+        let look = if dark { AILUNE.dark } else { AILUNE.light };
         let (h, _, _) = accent.hsl();
         let strength = strength.clamp(0.3, 0.95);
         let on_accent = if accent.contrast(rgb(0x101014)) >= accent.contrast(Color::WHITE) { rgb(0x101014) } else { Color::WHITE };
@@ -179,11 +182,11 @@ impl Palette {
             let deep = Color::from_hsl(h, 0.20, 0.055);
             Self {
                 dark,
-                text: rgb(0xf6f6f8),
+                text: look.text,
                 dim: Color::WHITE.alpha(0.66),
-                faint: Color::WHITE.alpha(0.48),
-                card: Color::WHITE.alpha(0.065),
-                track: Color::WHITE.alpha(0.12),
+                faint: Color::WHITE.alpha(0.49),
+                card: look.card,
+                track: look.track,
                 well: Color::WHITE.alpha(0.065),
                 raised: Color::WHITE.alpha(0.17),
                 glow: Color::WHITE.alpha(0.065),
@@ -196,7 +199,7 @@ impl Palette {
                 edge: None,
                 good: rgb(0x4ade80),
                 warn: rgb(0xfbbf24),
-                bad: rgb(0xf87171),
+                bad: look.alert,
             }
         } else {
             // White glass needs more body than black, or a dark wallpaper makes it look dirty.
@@ -208,11 +211,11 @@ impl Palette {
             }
             Self {
                 dark,
-                text: rgb(0x16161a),
+                text: look.text,
                 dim: Color::BLACK.alpha(0.68),
                 faint: Color::BLACK.alpha(0.56),
-                card: Color::WHITE.alpha(0.46),
-                track: Color::BLACK.alpha(0.08),
+                card: look.card,
+                track: look.track,
                 well: Color::BLACK.alpha(0.055),
                 raised: Color::WHITE.alpha(0.88),
                 glow: Color::BLACK.alpha(0.045),
@@ -224,8 +227,8 @@ impl Palette {
                 rim: (Color::WHITE.alpha(0.7), Color::WHITE.alpha(0.21)),
                 edge: None,
                 good: rgb(0x16a34a),
-                warn: rgb(0xb45309),
-                bad: rgb(0xdc2626),
+                warn: rgb(0x92400e),
+                bad: look.alert,
             }
         }
     }
@@ -300,6 +303,11 @@ mod tests {
             for dark in [true, false] {
                 let p = Palette::new(dark, vivid(Color::from_hsl(h as f32, 0.9, 0.4)), 0.7);
                 let on = |c: Color, below: Color| below.mix(c.alpha(1.0), c.a);
+                // Warnings are words too, written on the cards.
+                for (name, c) in [("warn", p.warn), ("bad", p.bad)] {
+                    let seen = c.contrast(on(p.card, p.solid));
+                    assert!(seen >= 4.5, "hue {h} dark {dark} {name}: {seen}");
+                }
                 for below in [p.solid, on(p.card, p.solid), on(p.well, p.solid)] {
                     let (dim, faint) = (on(p.dim, below).contrast(below), on(p.faint, below).contrast(below));
                     assert!(faint >= 4.5, "hue {h} dark {dark}: {faint}");

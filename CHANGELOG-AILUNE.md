@@ -14,3 +14,4 @@ The first version of Ailune, made from Smooth 0.7.1.
 - It updates from the releases of Ailune only.
 - Removing Ailune does not break the status line of Claude Code when you connected Smooth to it afterwards: Smooth gets the line
   you had before back.
+- Text, cards, bars and error messages have the colours of the Ailune design.
