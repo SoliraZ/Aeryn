@@ -131,8 +131,10 @@ fn lay_pill(st: &State, sh: &Shared, ctx: Ctx, all: &mut Vec<(Island, Rect)>) {
 }
 
 /// How far from the edge a floating panel starts. Keeps the whole row clear, even when a notification makes the pill taller.
+/// A pill in the row counts as one with something to tell also at rest, so that a panel stays put when the volume changes.
 fn inset(st: &State, monitor: isize) -> f32 {
-    let pill = if st.cfg.bar.edge.upright() { BAR_HEIGHT } else { bar::pill_height(st, monitor) };
+    let lies_in_the_row = !st.cfg.bar.edge.upright() && st.islands_on(monitor).any(|i| i == Island::Pill);
+    let pill = if lies_in_the_row { bar::pill_height(st, monitor).max(bar::PILL_H) } else { BAR_HEIGHT };
     st.cfg.bar.distance + pill + if st.cfg.bar.magnify { 16.0 } else { 10.0 }
 }
 /// How tall a panel of an island can be.
@@ -442,7 +444,20 @@ mod tests {
             let r = popover(&st, ctx, button, size);
             assert_eq!((r.w, r.h), size);
             assert_eq!(r.cx(), button.cx());
-            assert_eq!(r.bottom(), ctx.h - MARGIN - BAR_HEIGHT - 10.0);
+            assert_eq!(r.bottom(), ctx.h - MARGIN - bar::PILL_H - 10.0);
+        }
+    }
+    #[test]
+    fn a_floating_panel_stays_put_while_the_pill_tells_the_volume() {
+        for edge in [Edge::Bottom, Edge::Top] {
+            let (ctx, mut st) = screen(1920.0, 1080.0);
+            st.cfg.bar.edge = edge;
+            let button = edge.place((ctx.w, ctx.h), Seat { at: 900.0, len: 36.0, off: MARGIN, deep: BAR_HEIGHT });
+            let at_rest = popover(&st, ctx, button, (640.0, 480.0));
+            st.sound.volume = 0.4;
+            st.volume_until = Some(std::time::Instant::now() + std::time::Duration::from_secs(60));
+            assert_eq!(st.pill(ctx.monitor), Pill::Volume);
+            assert_eq!(popover(&st, ctx, button, (640.0, 480.0)), at_rest, "{edge:?}");
         }
     }
     #[test]
