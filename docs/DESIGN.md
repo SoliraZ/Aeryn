@@ -41,10 +41,11 @@ three colours at 165 degrees, an island of the bar one.
 
 On glass the tint is 70 % opaque at the default, and its setting moves it between 50 and 97 % (`color::body`). That alone would not keep
 the words readable: white text over a white window behind a 70 % tint has little more than 3. So the blurred picture behind is held to a
-grey (`Palette::behind`): in the dark nothing brighter than it shows, in the light nothing darker, channel by channel, and what is within
-passes as it is. At the default that is 45 % of white and 35 % of white; the thinner the tint, the more is held back, so that the glass
-never lets in more than the words can bear. A strong colour beyond the limit therefore shows with a shifted hue, orange towards olive in
-the dark.
+limit (`Palette::behind`, `color::hold`). In the dark, a pixel brighter than a grey of 38 % of white is dimmed: its three channels by one
+factor, worked out from its light, so that it keeps its hue, and what is dimmer passes as it is. The palettes count with a grey of 45 %,
+because a strong colour lets more through the tint than a grey of the same light (a test goes through the colours). In the light, a channel
+under 35 % of white is raised to it. Those are the numbers at the default; the thinner the tint, the more is held back, so that the glass
+never lets in more than the words can bear. A yellow dimmed this far looks olive: that is what a dark yellow is.
 
 Where nothing is meant to shine through (the plain panel, transparency off in Windows, saved power) the tint is as it was before:
 92.4 % at the default, between 86 and 99 %, and nothing is held back (`Palette::new` with `opaque`). A contrast theme has its own colours.
@@ -80,7 +81,8 @@ changes, because none of them has a size of its own.
 
 Three backdrops: *live* (blurred windows behind, from the host backdrop brush), *wallpaper* (a blurred picture painted once, the
 cheapest that still looks like glass) and *solid* (also used when Windows is told to show no transparency). The first two are held to
-`Palette::behind`: the live one by a blend in the effect graph (`compose/glass.rs`), the picture before it is painted (`color::hold`). Before version 2004 of
+`Palette::behind`: the live one by effects on the graphics card (`held` in `compose/glass.rs`), the picture by `color::hold` before it is painted. Windows builds an effect
+after the call for it returns, so `watch` looks again a moment later and puts the plain colour there if it could not. Before version 2004 of
 Windows 10 there is no *live*, and the wallpaper stands in. From there to Windows 11 it needs a call without documentation
 (`util::see_behind`).
 

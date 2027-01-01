@@ -5,7 +5,7 @@
 use crate::effect::Effect;
 use crate::gfx::Gfx;
 use smooth_motion::{Animated, Spring};
-use smooth_shapes::color::{Color, Palette};
+use smooth_shapes::color::{self, Color, Palette};
 use smooth_shapes::{rect, Rect};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -89,13 +89,24 @@ fn shadow_pixels(n: u32, reach: f32, corner: f32, strength: f32, shade: Color) -
     out
 }
 
-/// A brush of `fx`, held to what the palette lets the glass show behind it.
-fn held(c: &Compositor, fx: &IGraphicsEffect, p: &Palette) -> Result<CompositionEffectBrush> {
-    let to = CompositionEffectSourceParameter::Create(h!("limit"))?;
-    let fx = Effect::limit(fx.cast()?, to.cast()?, p.dark);
-    let brush = c.CreateEffectFactory(&fx)?.CreateBrush()?;
-    brush.SetSourceParameter(h!("limit"), &c.CreateColorBrushWithColor(ui_color(p.behind))?)?;
-    Ok(brush)
+/// A brush of what `fx` makes of its source, held to what the palette lets the glass show behind it, as `color::hold`
+/// does with a picture. Every call of `fx` makes its own effects: the compositor takes no graph that uses one twice.
+fn held(c: &Compositor, fx: impl Fn() -> Result<IGraphicsEffect>, p: &Palette) -> Result<(CompositionEffectFactory, CompositionEffectBrush)> {
+    let graph = if p.dark {
+        // The light of each pixel, then the factor that dims it to the limit, then the pixel times that.
+        let light = Effect::gamma(fx()?.cast()?, 0.999, color::GAMMA, 0.001);
+        let grey = Effect::saturation(light.cast()?, 0.0);
+        let factor = Effect::gamma(grey.cast()?, color::dimmed_to(p.behind), -1.0 / color::GAMMA, 0.0);
+        Effect::multiply(fx()?.cast()?, factor.cast()?)
+    } else {
+        Effect::lighten(fx()?.cast()?, CompositionEffectSourceParameter::Create(h!("floor"))?.cast()?)
+    };
+    let factory = c.CreateEffectFactory(&graph)?;
+    let brush = factory.CreateBrush()?;
+    if !p.dark {
+        brush.SetSourceParameter(h!("floor"), &c.CreateColorBrushWithColor(ui_color(p.behind))?)?;
+    }
+    Ok((factory, brush))
 }
 
 /// Where a piece of glass is, in physical pixels of its overlay. `ax`/`ay` say which point of it
@@ -234,11 +245,11 @@ impl Glass {
             Backdrop::Live => {
                 if let Ok(behind) = c.CreateHostBackdropBrush() {
                     // Raw blur washes colours out; put some life back.
-                    let src = CompositionEffectSourceParameter::Create(h!("behind"))?;
-                    let fx = Effect::saturation(src.cast::<IGraphicsEffectSource>()?, if p.dark { 1.55 } else { 1.35 });
-                    let brush = held(c, &fx, p)?;
-                    brush.SetSourceParameter(h!("behind"), &behind)?;
-                    self.backdrop.SetBrush(&brush)?;
+                    let fx = || {
+                        let src = CompositionEffectSourceParameter::Create(h!("behind"))?;
+                        Ok(Effect::saturation(src.cast::<IGraphicsEffectSource>()?, if p.dark { 1.55 } else { 1.35 }))
+                    };
+                    self.limited(&self.backdrop, fx, (h!("behind"), &behind), p)?;
                 } else {
                     self.backdrop.SetBrush(&c.CreateColorBrushWithColor(ui_color(p.solid))?)?;
                 }
@@ -249,10 +260,11 @@ impl Glass {
         if let Some(f) = &*self.frost.borrow() {
             let live = matches!(s.backdrop, Backdrop::Live);
             if live {
-                let src = CompositionEffectSourceParameter::Create(h!("below"))?;
-                let brush = held(c, &Effect::blur(src.cast::<IGraphicsEffectSource>()?, s.shadow_reach * 0.6), p)?;
-                brush.SetSourceParameter(h!("below"), &c.CreateBackdropBrush()?)?;
-                f.SetBrush(&brush)?;
+                let fx = || {
+                    let src = CompositionEffectSourceParameter::Create(h!("below"))?;
+                    Ok(Effect::blur(src.cast::<IGraphicsEffectSource>()?, s.shadow_reach * 0.6))
+                };
+                self.limited(f, fx, (h!("below"), &c.CreateBackdropBrush()?), p)?;
             }
             f.SetIsVisible(live)?;
         }
@@ -283,6 +295,16 @@ impl Glass {
         let (r, (dx, dy)) = (s.shadow_reach, s.shadow_drop);
         self.shadow.StartAnimation(h!("Offset"), &expr(&HSTRING::from(format!("Vector3(g.px - g.w * g.ax - {}, g.py - g.h * g.ay - {}, 0)", r - dx, r - dy)))?)?;
         self.shadow.StartAnimation(h!("Size"), &expr(&HSTRING::from(format!("Vector2(g.w + {}, g.h + {})", r * 2.0, r * 2.0)))?)
+    }
+
+    /// Puts on `sprite` what `held` makes of `source`, or the plain colour where that cannot be done.
+    fn limited(&self, sprite: &SpriteVisual, fx: impl Fn() -> Result<IGraphicsEffect>, source: (&HSTRING, &CompositionBackdropBrush), p: &Palette) -> Result<()> {
+        let c = &self.gfx.compositor;
+        let plain = c.CreateColorBrushWithColor(ui_color(p.solid))?;
+        let Ok((_, brush)) = held(c, fx, p) else { return sprite.SetBrush(&plain) };
+        brush.SetSourceParameter(source.0, source.1)?;
+        sprite.SetBrush(&brush)?;
+        Ok(())
     }
 
     /// The tint alone, at 165 degrees.

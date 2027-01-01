@@ -4,11 +4,12 @@ use windows::core::*;
 use windows::Foundation::{IPropertyValue, PropertyValue};
 use windows::Graphics::Effects::{IGraphicsEffect, IGraphicsEffectSource, IGraphicsEffectSource_Impl, IGraphicsEffect_Impl};
 use windows::Win32::Foundation::E_INVALIDARG;
-use windows::Win32::Graphics::Direct2D::Common::{D2D1_BLEND_MODE_DARKEN, D2D1_BLEND_MODE_LIGHTEN};
+use windows::Win32::Graphics::Direct2D::Common::{D2D1_BLEND_MODE, D2D1_BLEND_MODE_LIGHTEN, D2D1_BLEND_MODE_MULTIPLY};
 use windows::Win32::Graphics::Direct2D::*;
 use windows::Win32::System::WinRT::Graphics::Direct2D::*;
 
 pub enum Value {
+    Bool(bool),
     F32(f32),
     U32(u32),
 }
@@ -28,10 +29,24 @@ impl Effect {
         // Deviation, optimisation (balanced), border (hard: no transparent edge creeping in).
         Effect { id: CLSID_D2D1GaussianBlur, values: vec![Value::F32(sigma), Value::U32(1), Value::U32(1)], sources: vec![source] }.into()
     }
-    /// The darker of the two in every channel, or the lighter one.
-    pub fn limit(source: IGraphicsEffectSource, to: IGraphicsEffectSource, darker: bool) -> IGraphicsEffect {
-        let mode = if darker { D2D1_BLEND_MODE_DARKEN } else { D2D1_BLEND_MODE_LIGHTEN };
-        Effect { id: CLSID_D2D1Blend, values: vec![Value::U32(mode.0 as u32)], sources: vec![source, to] }.into()
+    /// Every colour channel becomes `amplitude` times itself to the power of `exponent`, plus `offset`, kept
+    /// between 0 and 1. Alpha stays.
+    pub fn gamma(source: IGraphicsEffectSource, amplitude: f32, exponent: f32, offset: f32) -> IGraphicsEffect {
+        let colour = || [Value::F32(amplitude), Value::F32(exponent), Value::F32(offset), Value::Bool(false)];
+        let alpha = [Value::F32(1.0), Value::F32(1.0), Value::F32(0.0), Value::Bool(true)];
+        let values = colour().into_iter().chain(colour()).chain(colour()).chain(alpha).chain([Value::Bool(true)]).collect();
+        Effect { id: CLSID_D2D1GammaTransfer, values, sources: vec![source] }.into()
+    }
+    /// The two multiplied, channel by channel.
+    pub fn multiply(source: IGraphicsEffectSource, by: IGraphicsEffectSource) -> IGraphicsEffect {
+        Effect::blend(source, by, D2D1_BLEND_MODE_MULTIPLY)
+    }
+    /// The lighter of the two in every channel.
+    pub fn lighten(source: IGraphicsEffectSource, other: IGraphicsEffectSource) -> IGraphicsEffect {
+        Effect::blend(source, other, D2D1_BLEND_MODE_LIGHTEN)
+    }
+    fn blend(a: IGraphicsEffectSource, b: IGraphicsEffectSource, mode: D2D1_BLEND_MODE) -> IGraphicsEffect {
+        Effect { id: CLSID_D2D1Blend, values: vec![Value::U32(mode.0 as u32)], sources: vec![a, b] }.into()
     }
 }
 
@@ -56,6 +71,7 @@ impl IGraphicsEffectD2D1Interop_Impl for Effect_Impl {
     }
     fn GetProperty(&self, i: u32) -> Result<IPropertyValue> {
         match self.values.get(i as usize) {
+            Some(Value::Bool(v)) => PropertyValue::CreateBoolean(*v)?.cast(),
             Some(Value::F32(v)) => PropertyValue::CreateSingle(*v)?.cast(),
             Some(Value::U32(v)) => PropertyValue::CreateUInt32(*v)?.cast(),
             None => Err(E_INVALIDARG.into()),

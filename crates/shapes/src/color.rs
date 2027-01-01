@@ -276,12 +276,34 @@ fn held_back(dark: bool, body: f32) -> Color {
     Color { r: v, g: v, b: v, a: 1.0 }
 }
 
-/// Hold a blurred picture to `behind` of a palette, as the live glass does with what is behind it.
+/// The power that takes a channel of a colour to the light it gives, near enough.
+pub const GAMMA: f32 = 2.2;
+
+/// In the dark, the most a colour behind the glass keeps of its brightness, as a grey of the same light would be
+/// written. A strong colour lets more through the tint than that grey, so it stays under `behind` by this much.
+pub fn dimmed_to(behind: Color) -> f32 {
+    behind.r * 0.85
+}
+
+/// Hold a blurred picture to `behind` of a palette, as the live glass does with what is behind it. In the dark the
+/// three channels of a pixel that is too bright are dimmed by one factor, so that it keeps its hue; in the light every
+/// channel that is too dark is raised.
 pub fn hold(bgra: &mut [u8], dark: bool, behind: Color) {
-    let to = (behind.r * 255.0).round() as u8;
+    // Nothing is held back of what is behind a panel that is meant to be opaque.
+    if dark && behind.r >= 1.0 {
+        return;
+    }
+    let (to, floor) = (dimmed_to(behind), (behind.r * 255.0).round() as u8);
+    let light: [f32; 256] = std::array::from_fn(|i| (i as f32 / 255.0).powf(GAMMA));
     for p in bgra.as_chunks_mut::<4>().0 {
-        for c in &mut p[..3] {
-            *c = if dark { (*c).min(to) } else { (*c).max(to) };
+        if dark {
+            let y = 0.072 * light[p[0] as usize] + 0.715 * light[p[1] as usize] + 0.213 * light[p[2] as usize];
+            let k = to * (y * 0.999 + 0.001).powf(-1.0 / GAMMA);
+            if k < 1.0 {
+                p[..3].iter_mut().for_each(|c| *c = (*c as f32 * k).round() as u8);
+            }
+        } else {
+            p[..3].iter_mut().for_each(|c| *c = (*c).max(floor));
         }
     }
 }
@@ -635,16 +657,45 @@ mod tests {
         let (dark, light) = (Palette::new(true, None, None, 0.62, false), Palette::new(false, None, None, 0.62, false));
         assert!((dark.behind.r - 0.45).abs() < 1e-5 && (light.behind.r - 0.35).abs() < 1e-5);
         // Only what is brighter than that in the dark, or darker in the light, is held back; alpha stays.
-        let mut px = [200, 100, 20, 255];
+        let mut px = [20, 100, 200, 255];
         hold(&mut px, true, dark.behind);
-        assert_eq!(px, [115, 100, 20, 255]);
+        assert_eq!(px, [15, 77, 153, 255]);
+        // Dimmed as a whole, not cut channel by channel: an orange stays an orange.
+        let hue = |p: [u8; 4]| rgb(u32::from_be_bytes([0, p[2], p[1], p[0]])).hsl().0;
+        assert!((hue(px) - hue([20, 100, 200, 255])).abs() < 2.0);
+        // What is dim already passes as it is.
+        let mut low = [60, 30, 90, 255];
+        hold(&mut low, true, dark.behind);
+        assert_eq!(low, [60, 30, 90, 255]);
+        px = [200, 100, 20, 255];
         hold(&mut px, false, light.behind);
-        assert_eq!(px, [115, 100, 89, 255]);
+        assert_eq!(px, [200, 100, 89, 255]);
         // Nothing is held back of what is behind a panel that is meant to be opaque.
         for dark in [true, false] {
             let mut px = [255, 128, 0, 255];
             hold(&mut px, dark, Palette::new(dark, None, None, 0.62, true).behind);
             assert_eq!(px, [255, 128, 0, 255]);
+        }
+    }
+
+    /// The palettes are made for a grey behind the glass. No colour, once dimmed, may be brighter on it than that.
+    #[test]
+    fn no_dimmed_colour_is_brighter_through_the_glass_than_the_grey_the_palette_counts_with() {
+        let steps = [0u8, 26, 51, 77, 102, 128, 153, 179, 204, 230, 255];
+        let every: Vec<u8> = (0..11 * 11 * 11).flat_map(|i| [steps[i / 121], steps[i / 11 % 11], steps[i % 11], 255]).collect();
+        for strength in [0.3, 0.45, 0.62, 0.8, 0.95] {
+            for wall in walls() {
+                let p = Palette::new(true, wall, None, strength, false);
+                let mut px = every.clone();
+                hold(&mut px, true, p.behind);
+                for t in panel_and_island(&p) {
+                    let grey = over(t, p.behind).luminance();
+                    for c in px.as_chunks::<4>().0 {
+                        let seen = over(t, rgb(u32::from_be_bytes([0, c[2], c[1], c[0]]))).luminance();
+                        assert!(seen + 0.05 <= (grey + 0.05) * 1.002, "{c:?} on {wall:?} at {strength}: {seen} over {grey}");
+                    }
+                }
+            }
         }
     }
 
