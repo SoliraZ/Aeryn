@@ -195,7 +195,10 @@ impl Shared {
     }
     fn layout(&self, text: &str, size: f32, weight: u16, wrap: Option<f32>, rtl: bool) -> Result<IDWriteTextLayout> {
         unsafe {
-            let f = self.format(size, weight, Align::Left, wrap.is_some(), false, rtl)?;
+            // At the far end of a line this wide the numbers are too coarse: a width would come out too small for its own
+            // text. So a text read from right to left is measured at the near end, which is the trailing one for it.
+            let near = if rtl { Align::Right } else { Align::Left };
+            let f = self.format(size, weight, near, wrap.is_some(), false, rtl)?;
             let l = self.dwrite.CreateTextLayout(&text.encode_utf16().collect::<Vec<_>>(), &f, wrap.unwrap_or(1e5), 1e5)?;
             l.SetTypography(&self.tabular, DWRITE_TEXT_RANGE { startPosition: 0, length: u32::MAX })?;
             Ok(l)
@@ -729,6 +732,31 @@ impl Drop for Painter<'_> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_line_fits_the_width_it_was_measured_with() -> Result<()> {
+        let fonts = Gfx::fonts()?;
+        fonts.set_locale("ar-SA", '0');
+        let mut bad = vec![];
+        for s in ["إعدادات Windows", "مرحبا (12%)", "مسح الكل", "عرض كل شيء", "Smooth שלום!", "Windows settings"] {
+            for (size, weight) in [(11.5, 400), (12.5, 600), (13.0, 400), (13.0, 600), (14.0, 600)] {
+                let (w, _) = fonts.measure(s, size, weight, None);
+                let style = TextStyle { size, weight, align: Align::Left, color: Color::WHITE, wrap: false };
+                let (format, _) = fonts.text_format(s, style, true)?;
+                let utf: Vec<u16> = shown(s, '0', reads_rtl(s)).encode_utf16().collect();
+                let (mut lines, mut n) = ([DWRITE_LINE_METRICS::default()], 0);
+                unsafe {
+                    let l = fonts.dwrite.CreateTextLayout(&utf, &format, w, 20.0)?;
+                    l.SetTypography(&fonts.tabular, DWRITE_TEXT_RANGE { startPosition: 0, length: u32::MAX })?;
+                    l.GetLineMetrics(Some(&mut lines), &mut n)?;
+                    if lines[0].isTrimmed.as_bool() {
+                        bad.push(format!("{s}, {size}, {weight}: {w}"));
+                    }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{bad:#?}");
+        Ok(())
+    }
     #[test]
     fn text_format_reads_both_languages_without_moving_the_layout_edge() -> Result<()> {
         let fonts = Gfx::fonts()?;
