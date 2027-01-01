@@ -106,6 +106,10 @@ pub fn draw(ui: &mut Ui) {
             ui.center(label, r, 13.0, 600, ink);
             ui.p.unclip();
         }
+        // Where the fill ends it needs its edge too.
+        if let Some(edge) = c.fill_edge.filter(|_| v > 0.0 && v < 1.0) {
+            ui.p.fill(rect(r.x + done - 0.75, r.y, 1.5, r.h), 0.0, edge);
+        }
         let s = ui.spot(r, label, 14.0, Act::None);
         (s.role, s.value, s.glow) = (Role::Progress, v, None);
         return;
