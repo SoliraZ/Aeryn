@@ -344,7 +344,9 @@ impl Palette {
             // A grey one has no hue to go by.
             (Some(c), _) if c.hsl().1 < 0.1 => {
                 let c = until(c, if dark { Color::WHITE } else { Color::BLACK }, 3.0, &marks);
-                (c, if c.contrast(rgb(0x101014)) >= c.contrast(Color::WHITE) { rgb(0x101014) } else { Color::WHITE })
+                // A middle grey takes neither the near black nor white, but always black.
+                let ink = [rgb(0x101014), Color::WHITE].into_iter().find(|i| c.contrast(*i) >= 4.5);
+                (c, ink.unwrap_or(Color::BLACK))
             }
             (Some(c), _) => accent_of(dark, c.hsl().0, &marks),
             (None, Some(w)) => accent_of(dark, w.hue, &marks),
