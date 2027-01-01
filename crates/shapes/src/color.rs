@@ -1,6 +1,7 @@
 //! Colours: the accent taken from the wallpaper and the palettes built from it.
 use crate::tokens::AILUNE;
 use serde::{Deserialize, Serialize};
+use std::ops::RangeInclusive;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Color {
@@ -87,30 +88,79 @@ impl Color {
 /// The hue covering the most of an image, weighted towards colours that read as colours.
 /// `None` for a grey image.
 pub fn accent(rgba: &[u8]) -> Option<Color> {
-    let mut w = [0f32; 36];
-    let mut sum = [(0f32, 0f32, 0f32); 36];
-    let mut n = 0f32;
-    for p in rgba.as_chunks::<4>().0.iter().filter(|p| p[3] > 128) {
-        let c = Color { r: p[0] as f32 / 255.0, g: p[1] as f32 / 255.0, b: p[2] as f32 / 255.0, a: 1.0 };
-        let (h, s, l) = c.hsl();
-        n += 1.0;
-        let k = s * (1.0 - (2.0 * l - 1.0).abs()).powf(0.7);
-        if k < 0.06 {
-            continue;
-        }
-        let i = (h / 10.0) as usize % 36;
-        w[i] += k;
-        sum[i].0 += c.r * k;
-        sum[i].1 += c.g * k;
-        sum[i].2 += c.b * k;
-    }
-    let smooth = |i: usize| w[i] + 0.6 * (w[(i + 1) % 36] + w[(i + 35) % 36]);
-    let i = (0..36).max_by(|&a, &b| smooth(a).total_cmp(&smooth(b)))?;
-    if w[i] < n * 0.004 || w[i] == 0.0 {
+    let h = Hues::of(rgba, 0.0..=1.0);
+    let i = (0..36).max_by(|&a, &b| h.smooth(a).total_cmp(&h.smooth(b)))?;
+    if h.weight[i] < h.pixels * 0.004 || h.weight[i] == 0.0 {
         return None;
     }
-    let c = Color { r: sum[i].0 / w[i], g: sum[i].1 / w[i], b: sum[i].2 / w[i], a: 1.0 };
-    Some(vivid(c))
+    Some(vivid(h.mean(i)))
+}
+
+/// The pixels of an image that read as colours, sorted into 36 hues.
+struct Hues {
+    /// How colourful the pixels of each hue are, together.
+    weight: [f32; 36],
+    count: [f32; 36],
+    sum: [(f32, f32, f32); 36],
+    /// Every pixel of the image that is not see-through.
+    pixels: f32,
+}
+
+impl Hues {
+    /// `light`: only pixels of such a lightness are sorted, all of them are counted.
+    fn of(rgba: &[u8], light: RangeInclusive<f32>) -> Hues {
+        let mut out = Hues { weight: [0.0; 36], count: [0.0; 36], sum: [(0.0, 0.0, 0.0); 36], pixels: 0.0 };
+        for p in rgba.as_chunks::<4>().0.iter().filter(|p| p[3] > 128) {
+            let c = Color { r: p[0] as f32 / 255.0, g: p[1] as f32 / 255.0, b: p[2] as f32 / 255.0, a: 1.0 };
+            let (h, s, l) = c.hsl();
+            out.pixels += 1.0;
+            let k = s * (1.0 - (2.0 * l - 1.0).abs()).powf(0.7);
+            if k < 0.06 || !light.contains(&l) {
+                continue;
+            }
+            let i = (h / 10.0) as usize % 36;
+            out.weight[i] += k;
+            out.count[i] += 1.0;
+            out.sum[i].0 += c.r * k;
+            out.sum[i].1 += c.g * k;
+            out.sum[i].2 += c.b * k;
+        }
+        out
+    }
+    /// A hue with its neighbours, so that a colour on the edge of two is not cut in half.
+    fn smooth(&self, i: usize) -> f32 {
+        self.weight[i] + 0.6 * (self.weight[(i + 1) % 36] + self.weight[(i + 35) % 36])
+    }
+    /// The colour of one hue. Only for one with pixels.
+    fn mean(&self, i: usize) -> Color {
+        let (s, w) = (self.sum[i], self.weight[i]);
+        Color { r: s.0 / w, g: s.1 / w, b: s.2 / w, a: 1.0 }
+    }
+}
+
+/// The hue of a second colour of a picture, for what is lit. It has to be there in earnest and to stand out from the
+/// hue of the picture and from those of the panel. `None` for a picture of one colour.
+fn second(rgba: &[u8], first: f32, panel: &[f32]) -> Option<f32> {
+    // Colours close to black or white are not seen as such.
+    let h = Hues::of(rgba, 0.18..=0.9);
+    let found: Vec<(f32, f32, f32)> = (0..36)
+        .filter(|&i| h.weight[i] > 0.0 && h.smooth(i) >= h.smooth((i + 1) % 36) && h.smooth(i) >= h.smooth((i + 35) % 36))
+        .filter_map(|i| {
+            // The colour as a whole, with what lies within 25 degrees on either side.
+            let (weight, count) = (34..39).map(|d| (i + d) % 36).fold((0.0, 0.0), |(w, n), j| (w + h.weight[j], n + h.count[j]));
+            let (share, strength) = (weight / h.pixels, weight / count);
+            let hue = h.mean(i).hsl().0;
+            let far = apart(first, hue).abs();
+            // A few dots are not a colour of the picture, and a pale tint made into an accent would shout.
+            let stands_out = share >= 0.03 && strength >= 0.3 && far >= 50.0 && panel.iter().all(|&p| apart(p, hue).abs() >= 20.0);
+            // Much of it counts, and so does being far from the first, up to a third of the circle.
+            stands_out.then(|| (share * far.min(120.0), far, hue))
+        })
+        .collect();
+    // The shape of a screen cuts the picture in its own way, and two that are about equal would change places often.
+    // Of those the one farther from the first is taken, which moves that point to where one is clearly ahead.
+    let best = found.iter().map(|f| f.0).fold(0.0, f32::max);
+    found.into_iter().filter(|f| f.0 >= best * 0.75).max_by(|a, b| a.1.total_cmp(&b.1)).map(|f| f.2)
 }
 
 /// Same hue, in the range where it works as an accent on dark and light glass.
@@ -137,6 +187,8 @@ pub struct Wall {
     pub zones: [f32; 3],
     /// The one that covers the most of the whole picture.
     pub hue: f32,
+    /// That of what is lit or chosen: a second colour of the picture that stands out from the panel, or else `hue`.
+    pub lit: f32,
 }
 
 /// A picture whose pixels are on average less colourful than this is a grey one, even with a cast that has a hue.
@@ -151,7 +203,7 @@ fn colourfulness(rgba: &[u8]) -> f32 {
 
 impl Wall {
     pub const fn plain(hue: f32) -> Wall {
-        Wall { zones: [hue; 3], hue }
+        Wall { zones: [hue; 3], hue, lit: hue }
     }
     /// `None` for a picture with little or no colour. A part of it without colour takes the hue of the whole.
     pub fn of(rgba: &[u8], width: usize) -> Option<Wall> {
@@ -165,7 +217,19 @@ impl Wall {
             let part: Vec<u8> = span(height).flat_map(|y| &rgba[y * width * 4..][span(width).start * 4..span(width).end * 4]).copied().collect();
             accent(&part).map_or(hue, |c| c.hsl().0)
         });
-        Some(Wall { zones, hue })
+        let mut wall = Wall { zones, hue, lit: hue };
+        let panel = if wall.one_hue() { [hue; 3] } else { zones };
+        // Where the panel shows nothing like the first hue, that one stands out from it already.
+        if !wall.stands_apart() {
+            wall.lit = second(rgba, hue, &panel).unwrap_or(hue);
+        }
+        Some(wall)
+    }
+    /// A panel of several hues of which most are far from that of the whole picture.
+    fn stands_apart(&self) -> bool {
+        let mut far = self.zones.map(|z| apart(z, self.hue).abs());
+        far.sort_by(f32::total_cmp);
+        !self.one_hue() && far[1] >= 35.0
     }
     /// The three are so close that the panel has one hue, that of the whole.
     fn one_hue(&self) -> bool {
@@ -390,8 +454,8 @@ impl Palette {
                     (false, _) => (0.5, 0.95),
                 };
                 if dark {
-                    chosen = Color::from_hsl(w.hue, 0.8, 0.94);
-                    on_chosen = Color::from_hsl(w.hue, 0.83, 0.07);
+                    chosen = Color::from_hsl(w.lit, 0.8, 0.94);
+                    on_chosen = Color::from_hsl(w.lit, 0.83, 0.07);
                 } else {
                     text = Color::from_hsl(zones[1], 0.35, 0.09);
                     chosen = Color::from_hsl(zones[1], 0.4, 0.16);
@@ -446,7 +510,7 @@ impl Palette {
                 (c, ink.unwrap_or(Color::BLACK))
             }
             (Some(c), _) => accent_of(dark, c.hsl().0, &marks),
-            (None, Some(w)) => accent_of(dark, w.hue, &marks),
+            (None, Some(w)) => accent_of(dark, w.lit, &marks),
             (None, None) if dark => (look.accent, look.on_accent),
             (None, None) => (chosen, on_chosen),
         };
@@ -584,7 +648,10 @@ mod tests {
             .step_by(5)
             .flat_map(|h| {
                 let h = h as f32;
-                [Some(Wall::plain(h)), Some(Wall { zones: [h, (h + 110.0) % 360.0, (h + 220.0) % 360.0], hue: h })]
+                let three = Wall { zones: [h, (h + 110.0) % 360.0, (h + 220.0) % 360.0], hue: h, lit: h };
+                // A second colour across the circle from the panel.
+                let two = Wall { lit: (h + 180.0) % 360.0, ..Wall::plain(h) };
+                [Some(Wall::plain(h)), Some(three), Some(two)]
             })
             .chain([None])
     }
@@ -741,10 +808,10 @@ mod tests {
     #[test]
     fn the_panel_follows_the_three_parts_of_the_wallpaper() {
         let hues = |p: Palette| p.tint.map(|c| c.hsl().0.round());
-        let three = Wall { zones: [10.0, 130.0, 250.0], hue: 130.0 };
+        let three = Wall { zones: [10.0, 130.0, 250.0], hue: 130.0, lit: 130.0 };
         assert_eq!(hues(Palette::new(true, Some(three), None, 0.62, false)), [10.0, 130.0, 250.0]);
         // Within 30 degrees, also across the red: one hue, that of the whole.
-        let close = Wall { zones: [350.0, 10.0, 0.0], hue: 5.0 };
+        let close = Wall { zones: [350.0, 10.0, 0.0], hue: 5.0, lit: 5.0 };
         assert_eq!(hues(Palette::new(true, Some(close), None, 0.62, false)), [5.0; 3]);
         let grey = Palette::new(true, None, None, 0.62, true);
         assert_eq!((grey.tint[0].alpha(1.0), grey.accent, grey.chosen), (rgb(0x1a1a1c), rgb(0xf4ead9), rgb(0xf4ead9)));
@@ -788,6 +855,84 @@ mod tests {
         assert!((100.0..160.0).contains(&forest.hue), "{}", forest.hue);
         let sand = striped(&[0xc2b280, 0xd6c696, 0xa89870]).unwrap();
         assert!((30.0..60.0).contains(&sand.hue), "{}", sand.hue);
+    }
+
+    /// The hue lit on a picture of stripes, and that of its panel, both to the nearest degree.
+    fn lit(colours: &[(u32, usize)]) -> (f32, f32) {
+        let shares: Vec<u32> = colours.iter().flat_map(|&(c, n)| std::iter::repeat_n(c, n)).collect();
+        // Spread all over the picture, so that no part of the panel is of the second colour.
+        let stripes: Vec<u32> = (0..shares.len()).map(|x| shares[x * 37 % shares.len()]).collect();
+        let row: Vec<u8> = stripes.iter().flat_map(|&c| [(c >> 16) as u8, (c >> 8) as u8, c as u8, 255]).collect();
+        let wall = Wall::of(&row.repeat(stripes.len()), stripes.len()).unwrap();
+        (wall.lit.round(), wall.hue.round())
+    }
+    const PURPLE: u32 = 0x8a1a7a;
+    const ORANGE: u32 = 0xff8a30;
+
+    #[test]
+    fn a_second_colour_is_lit() {
+        let (second, hue) = lit(&[(PURPLE, 70), (ORANGE, 30)]);
+        assert_eq!((second, hue), (26.0, 309.0));
+        // The accent and what is chosen take it, the panel and the grey words do not.
+        let two = Wall { lit: second, ..Wall::plain(hue) };
+        let (p, one) = (Palette::new(true, Some(two), None, 0.62, false), Palette::new(true, Some(Wall::plain(hue)), None, 0.62, false));
+        assert_eq!((p.accent.hsl().0.round(), p.chosen.hsl().0.round()), (26.0, 26.0));
+        assert_eq!((p.tint, p.dim), (one.tint, one.dim));
+        // A colour chosen by hand stands before it.
+        let picked = Palette::new(true, Some(two), Some(rgb(0x4ade80)), 0.62, false);
+        assert_eq!(picked.accent.hsl().0.round(), rgb(0x4ade80).hsl().0.round());
+    }
+
+    #[test]
+    fn without_a_second_colour_the_first_is_lit() {
+        for picture in [
+            // One colour.
+            vec![(PURPLE, 100)],
+            // A neighbour of it, which does not stand out.
+            vec![(PURPLE, 60), (0x5a1a8a, 40)],
+            // A few dots.
+            vec![(PURPLE, 98), (ORANGE, 2)],
+            // A pale tint, and a colour so dark that it reads as black.
+            vec![(PURPLE, 60), (0xb8a898, 40)],
+            vec![(PURPLE, 60), (0x2a1400, 40)],
+        ] {
+            let (second, hue) = lit(&picture);
+            assert_eq!(second, hue, "{picture:06x?}");
+        }
+    }
+
+    #[test]
+    fn of_two_second_colours_the_larger_is_lit() {
+        assert_eq!(lit(&[(PURPLE, 60), (0x20a060, 12), (ORANGE, 28)]).0, 26.0);
+        assert_eq!(lit(&[(PURPLE, 60), (0x20a060, 28), (ORANGE, 12)]).0, 150.0);
+    }
+
+    #[test]
+    fn of_two_about_as_large_the_farther_one_is_lit() {
+        // The orange covers more, the green is farther from the purple: first a little ahead for the orange, then for the green.
+        for (green, orange) in [(18, 22), (22, 18)] {
+            assert_eq!(lit(&[(PURPLE, 60), (0x20a060, green), (ORANGE, orange)]).0, 150.0);
+        }
+    }
+
+    #[test]
+    fn a_first_colour_that_the_panel_does_not_show_stays_lit() {
+        const SIDE: usize = 100;
+        // Each part the panel takes its hues from has a colour of its own, and the orange covers most of what is between.
+        let colour = |x: usize, y: usize| match (x, y) {
+            (0..40, 0..40) => PURPLE,
+            (30..70, 30..70) => 0x1a3a8a,
+            (60.., 60..) => 0x8a1a2a,
+            (70.., ..30) => 0x20a060,
+            _ => ORANGE,
+        };
+        let pixels: Vec<u8> = (0..SIDE * SIDE).map(|i| colour(i % SIDE, i / SIDE)).flat_map(|c| [(c >> 16) as u8, (c >> 8) as u8, c as u8, 255]).collect();
+        let wall = Wall::of(&pixels, SIDE).unwrap();
+        assert_eq!(wall.hue.round(), 26.0);
+        assert!(!wall.one_hue() && wall.zones.iter().all(|&z| apart(z, wall.hue).abs() >= 30.0), "{:?}", wall.zones);
+        assert_eq!(wall.lit, wall.hue);
+        // There is a second colour to take, were the first one of the panel.
+        assert_eq!(second(&pixels, wall.hue, &wall.zones).map(f32::round), Some(150.0));
     }
 
     #[test]

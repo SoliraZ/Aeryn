@@ -17,6 +17,8 @@ The first version of Ailune, made from Smooth 0.7.2.
 - Text, cards, bars and error messages have the colours of the Ailune design.
 - Panels and islands take their colours from the wallpaper, each screen from its own, and follow it when it changes. A wallpaper with little or no
   colour gets a dark grey or off-white look.
+- What is switched on takes a second colour of the wallpaper when it has one that stands out, such as orange on a purple panel. With a
+  wallpaper of one colour it takes that one. A colour you choose yourself, or that of an album cover, still comes first.
 - Panels are glass that lets some of what is behind them show, blurred. The tint setting goes from half see-through to nearly
   opaque. In the light theme, very dark colours behind the glass are toned down so that text stays readable, and so are very
   bright ones in the dark with the tint set thinner than usual. The plain background, and panels while Windows saves energy or has transparency off, are nearly opaque.

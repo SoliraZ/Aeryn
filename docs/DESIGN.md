@@ -37,8 +37,19 @@ a small pill keeps its height for it.
 
 Each screen has a `Palette` of its own (`State::palette`), made from `Wall`: the hue of the top left, the middle and the bottom right of its
 wallpaper, and the one that covers the most of it. Within 30 degrees of each other the panel takes that last one everywhere, and a picture
-with little or no colour (the channels of its pixels less than 4.5 % apart on average) gets the neutral look. An accent chosen by hand, from Windows or from an album cover stands in for the accent only. A panel has
+with little or no colour (the channels of its pixels less than 4.5 % apart on average) gets the neutral look. A panel has
 three colours at 165 degrees, an island of the bar one.
+
+What is lit or chosen takes a second colour of the wallpaper (`Wall::lit`), so that it stands out from the panel: the accent, and in the dark
+the cream of what is chosen. The panel and the grey words keep the first hue. A second colour has to cover enough of the picture (the
+colourfulness of its pixels, over the whole picture, adds up to 3 % of it), be a clear colour there (0.3 on average, so that a pale tint
+does not become a loud accent), be neither near black nor near white, and lie at least 50 degrees from the first hue and 20 from each of the
+three of the panel. Of several, the one with the most of both is taken: how much there is of it, times how far it is from the first, up to
+120 degrees. Where another comes within three quarters of that, the one farther from the first is taken. Screens of another shape cut the
+picture differently, and this moves the point where two colours change places to where one is clearly ahead; it does not remove it. A
+picture without such a colour lights its first one, as before. So does one whose panel has several hues of which two or three lie 35
+degrees or more from the first: that one stands out already. An accent chosen by hand, from Windows or from an album cover
+stands in for the accent only.
 
 On glass the tint is 70 % opaque at the default, and its setting moves it between 50 and 97 % (`color::body`).
 
