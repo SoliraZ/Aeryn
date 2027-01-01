@@ -12,6 +12,9 @@ powershell -ExecutionPolicy Bypass -File tools\render-views.ps1 -OutDir C:\Temp\
 
 .EXAMPLE
 powershell -ExecutionPolicy Bypass -File tools\render-views.ps1 -OutDir C:\Temp\after -Views home,menu-bar -Variants sombre,ar
+
+.EXAMPLE
+powershell -ExecutionPolicy Bypass -File tools\render-views.ps1 -OutDir C:\Temp\blue -Wall C:\Windows\Web\Wallpaper\Windows\img19.jpg
 #>
 param(
     [Parameter(Mandatory)][string]$OutDir,
@@ -19,9 +22,12 @@ param(
     [string]$Exe,
     # Only these views. Without it, all of them.
     [string[]]$Views,
-    [string[]]$Variants = @('sombre', 'clair', 'de', 'ar')
+    [string[]]$Variants = @('sombre', 'clair', 'de', 'ar'),
+    # A picture to stand behind every view, whose colours the views then take.
+    [string]$Wall
 )
 $ErrorActionPreference = 'Stop'
+$behind = if ($Wall) { "wall=$((Resolve-Path -LiteralPath $Wall).Path)" }
 
 $settings = [ordered]@{ sombre = @(); clair = @('light'); de = @('de'); ar = @('ar') }
 
@@ -102,7 +108,7 @@ foreach ($variant in $Variants) {
         $picture = Join-Path $folder "$file.png"
         if (Test-Path -LiteralPath $picture) { Remove-Item -LiteralPath $picture }
         # Quotes have to be escaped to reach the program. With one option it has to stay a list, or it is handed over letter by letter.
-        $options = @(@($options) + $settings[$variant] | Where-Object { $_ } | ForEach-Object { $_ -replace '"', '\"' })
+        $options = @(@($options) + $settings[$variant] + $behind | Where-Object { $_ } | ForEach-Object { $_ -replace '"', '\"' })
         $said = @(& $Exe --render $view $picture @options 2>&1 | ForEach-Object { "$_" })
         if ($LASTEXITCODE -or -not (Test-Path -LiteralPath $picture)) { $failed += "$variant/$file $($said -join ' ')" }
         else {
