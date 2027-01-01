@@ -21,3 +21,7 @@ The first version of Ailune, made from Smooth 0.7.1.
 - What is chosen is cream in the dark and plum in the light.
 - Small grey text, accents and warnings are easier to read, in particular in the light theme.
 - Softer shadows, and hardly any line around the glass.
+- The bar is lower: its islands and the pill at rest are 36 pixels high, and maximised windows get the room.
+- App icons on the bar are 18 pixels unless you choose another size, and closer together. A size you had chosen stays.
+- The Start button has the sign of Ailune, a wing. Squares, your own picture or no button are still there to choose.
+- Numbers on app icons are cream in the dark and plum in the light instead of red.
