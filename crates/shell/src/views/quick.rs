@@ -410,10 +410,10 @@ fn head(ui: &mut Ui, a: &mut Rect, title: &str, on: Option<(bool, Act)>) {
 fn switch(ui: &Ui, r: Rect, on: bool) {
     let c = ui.c;
     if on {
-        ui.p.fill(r, 10.0, c.accent);
+        ui.lit(r, 10.0);
         let knob = rect(r.right() - 23.0, r.y + 5.0, 18.0, 18.0);
         ui.p.fill(knob, 6.0, c.on_accent);
-        ui.p.icon(g::CHECK, knob, 11.0, c.accent);
+        ui.p.icon(g::CHECK, knob, 11.0, c.fill);
     } else {
         ui.plate(r, 14.0, c.track);
         ui.p.circle(r.x + 14.0, r.cy(), 9.0, c.dim);
@@ -424,7 +424,7 @@ fn switch(ui: &Ui, r: Rect, on: bool) {
 fn disc(ui: &Ui, r: Rect, glyph: char, on: bool, ink: Option<smooth_core::color::Color>) {
     let c = ui.c;
     if on {
-        ui.p.fill(r, 14.0, c.accent);
+        ui.lit(r, 14.0);
     } else {
         ui.plate(r, 21.0, c.badge);
     }
@@ -451,7 +451,7 @@ fn choice(ui: &mut Ui, r: Rect, glyph: char, label: &str, on: bool, act: Act) {
     a.cut_left(10.0);
     let mark = a.cut_right(30.0).center(20.0, 20.0);
     if on {
-        ui.p.fill(mark, 7.0, c.accent);
+        ui.lit(mark, 7.0);
         ui.p.icon(g::CHECK, mark, 11.0, c.on_accent);
     } else {
         ui.p.stroke(mark.center(19.0, 19.0), 9.5, 1.5, c.dim);
@@ -474,7 +474,7 @@ fn wide(ui: &mut Ui, r: Rect, t: Tile, glyph: char, title: &str, sub: &str, on: 
     // Round at rest, squarer and in the accent when on.
     let i = a.cut_left(42.0).center(42.0, 42.0);
     if on {
-        ui.p.fill(i, 14.0, c.accent);
+        ui.lit(i, 14.0);
     } else {
         ui.plate(i, 21.0, c.badge);
     }
@@ -500,7 +500,7 @@ fn small(ui: &mut Ui, r: Rect, t: Tile, glyph: char, label: &str, on: Option<boo
     } else {
         let pill = a.cut_top(50.0);
         if lit {
-            ui.p.fill(pill, 16.0, c.accent);
+            ui.lit(pill, 16.0);
         } else {
             ui.plate(pill, 25.0, c.card);
         }
@@ -745,7 +745,7 @@ fn main(ui: &mut Ui) {
 
     let label = tr("Volume mixer");
     if st.mixer {
-        ui.p.fill(button, 17.0, c.accent);
+        ui.lit(button, 17.0);
     } else {
         ui.plate(button, 24.0, c.card);
     }

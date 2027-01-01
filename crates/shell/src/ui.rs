@@ -349,6 +349,13 @@ impl<'a, 'p> Ui<'a, 'p> {
     pub fn plate(&self, r: Rect, radius: f32, col: Color) {
         plate(self.p, &self.c, r, radius, col);
     }
+    /// A shape filled with the accent.
+    pub fn lit(&self, r: Rect, radius: f32) {
+        self.p.fill(r, radius, self.c.fill);
+        if let Some(edge) = self.c.fill_edge {
+            self.p.stroke(r, radius, 1.5, edge);
+        }
+    }
     /// The same for the one that is on.
     pub fn chosen(&self, r: Rect, radius: f32, strength: f32) {
         match self.c.edge {
@@ -421,7 +428,7 @@ impl<'a, 'p> Ui<'a, 'p> {
     fn draw_toggle(&self, r: Rect, pad: f32, on: bool) {
         let t = rect(r.right() - pad - 42.0, r.cy() - 12.0, 42.0, 24.0);
         if on {
-            self.p.fill(t, 12.0, self.c.accent);
+            self.lit(t, 12.0);
         } else {
             self.plate(t, 12.0, self.c.track);
         }
@@ -434,7 +441,7 @@ impl<'a, 'p> Ui<'a, 'p> {
         let q = r.h / 2.0;
         self.plate(r, q, self.c.track);
         let fill = rect(r.x, r.y, (r.h + (r.w - r.h) * v).max(r.h), r.h);
-        self.p.fill(fill, q, self.c.accent);
+        self.lit(fill, q);
         if let Some(gl) = glyph {
             self.p.icon(gl, rect(r.x, r.y, r.h, r.h), (r.h * 0.44).min(17.0), self.c.on_accent);
         }

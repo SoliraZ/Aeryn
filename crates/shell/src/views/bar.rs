@@ -593,7 +593,7 @@ fn desks(f: &mut Flow, st: &State) {
                 return ui.out.sprites.push(Sprite { key: format!("desk:{}", d.id), r: cell(r, edge, w, 7.0), draw: Drawn::Dot(col), badge: None, magnify: false });
             }
             if on {
-                ui.p.fill(r.center(22.0, 22.0), 11.0, c.accent);
+                ui.lit(r.center(22.0, 22.0), 11.0);
             }
             ui.center(&(n + 1).to_string(), r, 12.0, 600, if on { c.on_accent } else { c.dim });
         });

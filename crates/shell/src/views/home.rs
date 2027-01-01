@@ -521,7 +521,7 @@ pub fn body(ui: &mut Ui) {
                 r.cut_left(8.0);
                 let b = r.cut_left(20.0).center(18.0, 18.0);
                 if t.done {
-                    ui.p.fill(b, 6.0, c.accent);
+                    ui.lit(b, 6.0);
                     ui.p.icon(g::CHECK, b, 11.0, c.on_accent);
                 } else {
                     ui.p.stroke(b, 6.0, 1.6, c.faint);
@@ -625,7 +625,7 @@ fn calendar(ui: &mut Ui, mut a: Rect, events: usize, fixed: Option<usize>) {
             let on = d == st.day;
             let q = r.center(36.0, 36.0);
             if on {
-                ui.p.fill(q, 12.0, c.accent);
+                ui.lit(q, 12.0);
             } else if d == today {
                 ui.p.stroke(q, 12.0, 1.5, c.accent);
             }

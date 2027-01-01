@@ -206,7 +206,7 @@ fn cell(ui: &mut Ui, i: &StashItem, r: Rect, n: usize) {
     tile(ui, i, a, 11.0);
     if i.pinned {
         let b = rect(a.right() - 25.0, a.y + 5.0, 20.0, 20.0);
-        ui.p.fill(b, 10.0, c.accent);
+        ui.lit(b, 10.0);
         ui.p.icon(g::PIN, b, 10.0, c.on_accent);
     }
     let when = ago(st, i.at);

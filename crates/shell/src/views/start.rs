@@ -160,7 +160,7 @@ pub fn draw(ui: &mut Ui) {
     match st.user_picture.as_ref().and_then(|p| st.icon(p)) {
         Some(b) => ui.p.image(&b, pic, 15.0, 1.0),
         None => {
-            ui.p.fill(pic, 15.0, c.accent);
+            ui.lit(pic, 15.0);
             let initial: String = name.chars().next().unwrap_or('S').to_uppercase().collect();
             ui.center(&initial, pic, 13.5, 600, c.on_accent);
         }
