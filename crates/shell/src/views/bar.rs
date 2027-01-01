@@ -27,6 +27,8 @@ const MARK: f32 = 22.0;
 /// How far a dot or line below an icon reaches from the edge of the island, and how thick it is.
 const DOT_OFF: f32 = 2.0;
 const DOT: f32 = 3.0;
+/// The least room between an icon and the dot below it.
+const DOT_AIR: f32 = 2.0;
 /// The sprite of the mark, among those of the apps, and the picture for it among the chosen ones.
 pub const START: &str = "start:";
 pub const BIN: &str = "shell:RecycleBinFolder";
@@ -985,10 +987,12 @@ pub fn level_color(c: &Palette, level: u8) -> Color {
 pub fn slot(st: &State) -> f32 {
     st.cfg.bar.icon_size + 16.0
 }
-/// Where the icon of an app goes: in the middle, unless it is so large that it has to make way for the dot below it.
-fn place(r: Rect, icon: f32, edge: Edge) -> Rect {
+/// Where the icon of an app goes: in the middle, unless it is so large that it has to make way for the dot below it. One
+/// that even then would not fit in the island is drawn smaller; the chosen size stays.
+fn place(r: Rect, size: f32, edge: Edge) -> Rect {
     let across = edge.turn((r.w, r.h)).1;
-    let (x, y) = edge.inward((icon / 2.0 + DOT_OFF + DOT - across / 2.0).max(0.0));
+    let icon = size.min(across - DOT_OFF - DOT - DOT_AIR);
+    let (x, y) = edge.inward((icon / 2.0 + DOT_OFF + DOT + DOT_AIR - across / 2.0).max(0.0));
     rect(r.cx() - icon / 2.0 + x, r.cy() - icon / 2.0 + y, icon, icon)
 }
 /// The place of a mark that begins there along the bar. Icons grow away from the edge of the screen, so it is on the side
@@ -1897,7 +1901,8 @@ mod tests {
                 let slot = rect(0.0, 0.0, on.0, on.1);
                 let (icon, dot) = (place(slot, size, edge), mark(slot, edge, 10.0, 16.0));
                 let (icon, dot) = (edge.seat(on, icon), edge.seat(on, dot));
-                assert!(dot.off > 0.0 && dot.far() <= icon.off + 0.01, "{edge:?} {size}: {dot:?} {icon:?}");
+                assert!(dot.off > 0.0 && dot.far() + DOT_AIR <= icon.off + 0.01, "{edge:?} {size}: {dot:?} {icon:?}");
+                assert!(icon.far() <= BAR_HEIGHT + 0.01, "in the island: {edge:?} {size}: {icon:?}");
                 assert!(icon.off + big > icon.far(), "it grows away from the edge");
             }
         }
