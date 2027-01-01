@@ -10,7 +10,7 @@ use smooth_compose::painter::Shared;
 use smooth_compose::parts::{Frame, Lens};
 use smooth_compose::play::{Away, Carrier, Held, Touch};
 use smooth_compose::{Backdrop, Bitmap, Gfx, Glass, GlassStyle, Layer, Shape, Thumbs};
-use smooth_core::color::Color;
+use smooth_core::color::{rgb, Color};
 use smooth_core::config::{Backing, Corner, Edge, Island, StartAt, SwitcherAt, TrayDrop};
 use smooth_core::layout::Seat;
 use smooth_core::{rect, Rect};
@@ -374,9 +374,10 @@ impl Overlay {
         let r = bar.page.out.sprites.iter().find(|s| s.key == id)?.r.offset(bar.rect.x, bar.rect.y);
         pixels(r, self.scale, (self.m.x, self.m.y))
     }
-    /// How strong the shadows are, and how round.
-    fn shadow(st: &State) -> (f32, f32) {
-        (if st.pal.edge.is_some() { 0.0 } else { st.cfg.look.shadows / 100.0 } * if st.pal.dark { 1.0 } else { 0.55 }, st.cfg.look.corners / 100.0)
+    /// How strong the shadows are, how round, and their colour.
+    fn shadow(st: &State) -> (f32, f32, Color) {
+        let (depth, colour) = if st.pal.dark { (0.75, Color::BLACK) } else { (0.5, rgb(0x3c0a28)) };
+        (if st.pal.edge.is_some() { 0.0 } else { st.cfg.look.shadows / 100.0 * depth }, st.cfg.look.corners / 100.0, colour)
     }
     fn glow(st: &State) -> Color {
         st.pal.accent.alpha(0.55)
