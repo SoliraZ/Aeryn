@@ -776,7 +776,7 @@ mod tests {
         assert_eq!(list(&st, 1080.0), five, "the tabs stay where they are, whichever is chosen");
         st.notes = notes(40);
         assert_eq!(list(&st, 1080.0), LIST_MOST);
-        assert_eq!(list(&st, 680.0), LIST, "a low screen keeps it as it was");
+        assert_eq!(list(&st, 670.0), LIST, "a low screen keeps it as it was");
     }
     #[test]
     fn every_event_of_a_full_day_can_be_reached() {

@@ -813,7 +813,7 @@ pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect, scroll: f3
         for s in out.sprites.iter().rev() {
             draw_sprite(p, &st.pal, &s.draw, s.r);
             if let Some(b) = &s.badge {
-                b.draw(p, b.place(s.r));
+                b.draw(p, &st.pal, b.place(s.r));
             }
         }
         if let Some((r, c)) = out.wave {
@@ -875,7 +875,7 @@ fn source(st: &State, sh: &Shared, mut ctx: Ctx, w: &What) -> Rect {
     let (edge, screen) = (st.cfg.bar.edge, (ctx.w, ctx.h));
     let s = edge.seat(screen, r);
     let n = if *w == What::Start { 0.0 } else { 2.0 };
-    edge.place(screen, Seat { at: s.at + 5.0 + n * views::bar::SLOT, len: views::bar::SLOT, ..s })
+    edge.place(screen, Seat { at: s.at + views::bar::APPS_SIDE + n * views::bar::slot(st), len: views::bar::slot(st), ..s })
 }
 fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], open: Option<&What>, screen: (f32, f32), scale: f32, scroll: f32) -> Result<(u32, u32, Vec<u8>)> {
     let sh = &gfx.shared;
@@ -918,7 +918,7 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], open: Option<&What>, screen: 
                 let sunk = edge.inward(if whole { -layout::sink(st) } else { 0.0 });
                 for (i, r) in &all {
                     let (r, what) = (r.offset(cut.0 + sunk.0, cut.1 + sunk.1), What::Island(*i));
-                    if !whole || edge.turn((r.w, r.h)).1 > views::bar::PILL_H {
+                    if !whole || edge.turn((r.w, r.h)).1 > smooth_core::tokens::BAR_HEIGHT {
                         glass(p, st, r, views::radius(st, &what, (r.w, r.h)), &what);
                     }
                     view(p, st, ctx, &what, r, 0.0);
