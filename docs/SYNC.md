@@ -1,7 +1,7 @@
 # Taking over a version of Smooth
 
-Aeryn is made from [Smooth](https://github.com/fursonek/smooth) and takes over each of its versions. Taking one over is more
-than a merge that compiles: Aeryn must not end up with two ways to do one thing.
+Ailune is made from [Smooth](https://github.com/fursonek/smooth) and takes over each of its versions. Taking one over is more
+than a merge that compiles: Ailune must not end up with two ways to do one thing.
 
 ## Once on each computer
 
@@ -55,13 +55,13 @@ read the old key and carry it over.
 
 - [ ] No new setting, key in `config.toml`, island, tile or shortcut collides with one of ours.
 - [ ] No code, text or fix is left that is now there twice or serves nothing.
-- [ ] No new "Smooth" name or link where ours belongs. Updates still come from `SoliraZ/Aeryn` (`core/release.rs`).
+- [ ] No new "Smooth" name or link where ours belongs. Updates still come from `SoliraZ/Ailune` (`core/release.rs`).
 - [ ] What both programs share still works side by side: `Smooth.Tasks`, `SmoothTasks` and `Smooth.Clear` on the taskbar, the
       note of the taskbar state, the status line of Claude Code. New names for windows, mutexes, files and registry keys are
       our own, unless the two must recognise each other by them.
 - [ ] Release workflow, CI and `deny.toml` still say what they said, and the job names match the protection of `main`.
 - [ ] New network addresses, data kept, dependencies and licences are looked at, and the README says so.
-- [ ] New views look like Aeryn, on all four edges.
+- [ ] New views look like Ailune, on all four edges.
 - [ ] `cargo fmt --all`, `cargo clippy --workspace --all-targets`, `cargo test --workspace`, `cargo deny check` (or in CI).
 - [ ] `--render` for the views that changed; `--try`; the taskbar comes back after `taskkill /F`.
 - [ ] Size of the program, memory and processor at rest have not grown without reason.

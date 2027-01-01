@@ -1,14 +1,14 @@
-<h1 align="center">Aeryn</h1>
+<h1 align="center">Ailune</h1>
 <p align="center">A shell for Windows 11: a floating bar of glass islands, and one pill that grows into whatever you need.</p>
 <p align="center"><a href="CHANGELOG-AILUNE.md">What is new</a> · <a href="CONTRIBUTING.md">Changing it</a></p>
 
-**Aeryn is a modified version of [Smooth](https://github.com/fursonek/smooth)**, changed since December 2026. It starts from
+**Ailune is a modified version of [Smooth](https://github.com/fursonek/smooth)**, changed since December 2026. It starts from
 Smooth 0.7.1 and goes its own way, mostly in how it looks. It installs beside Smooth and keeps its own settings.
 
-Aeryn takes the place of the taskbar, the Start menu, Alt+Tab and the quick settings. It is one native program
+Ailune takes the place of the taskbar, the Start menu, Alt+Tab and the quick settings. It is one native program
 written in Rust, drawn by the compositor that Windows itself uses. No browser engine, no background service, no account.
 
-> **State: 0.1, early.** It still looks much like Smooth, and there is no release yet. `aeryn --try` starts it next to the
+> **State: 0.1, early.** It still looks much like Smooth, and there is no release yet. `ailune --try` starts it next to the
 > normal taskbar and changes nothing.
 
 ## What it does
@@ -21,7 +21,7 @@ the bottom, at the top or upright at one of the sides. It can hide by itself, al
 touch the edge of the screen and it comes out from under the pointer, spreading to both sides. If you like, it also comes out
 when a program wants you.
 
-Hover over a player on the bar to play, pause or skip tracks from its window preview. Aeryn shows the controls the
+Hover over a player on the bar to play, pause or skip tracks from its window preview. Ailune shows the controls the
 player offers to Windows when it can match the app to a single media session. Turn off *Settings → Home panel → Music*
 to hide these controls.
 
@@ -79,15 +79,15 @@ goes to the next. The clock can have seconds and other dates, the batteries of y
 you do not need can be hidden, all under *Settings → Islands*.
 
 Colours follow the wallpaper. There is a dark and a light theme, keyboard control everywhere, names and values for screen readers,
-and no movement when Windows is told to show no animations, or when you switch them off in Aeryn alone.
-While Windows saves energy, Aeryn does too: calmer, with glass made from the wallpaper and nothing that keeps moving.
-If you use a contrast theme in Windows, Aeryn takes on its colours, with plain backgrounds instead of glass and outlines around cards,
+and no movement when Windows is told to show no animations, or when you switch them off in Ailune alone.
+While Windows saves energy, Ailune does too: calmer, with glass made from the wallpaper and nothing that keeps moving.
+If you use a contrast theme in Windows, Ailune takes on its colours, with plain backgrounds instead of glass and outlines around cards,
 buttons and fields.
 
 **Languages:** English, Bahasa Indonesia, Català, Čeština, Dansk, Deutsch, Eesti, Español, Français, Hrvatski, Italiano, Latviešu, Lietuvių,
 Magyar, Nederlands, Norsk bokmål, Polski, Português, Română, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Tiếng Việt, Türkçe, Ελληνικά,
 Български, Қазақша, Русский, Українська, العربية, فارسی, हिन्दी, বাংলা, ไทย, 日本語, 简体中文, 繁體中文 and 한국어. Arabic and Persian turn the layout around,
-from right to left. Aeryn follows the display language of Windows, or the one you choose under *Settings → General*. A better word or another
+from right to left. Ailune follows the display language of Windows, or the one you choose under *Settings → General*. A better word or another
 language is [a small change](CONTRIBUTING.md#languages).
 
 | Keys | |
@@ -140,7 +140,7 @@ in a small panel at the bar instead.
 
 If a message shows twice, as a banner of Windows and in the pill, choose one of them under *Settings → Notifications*. To keep the pill,
 switch on *Hide the banners of Windows*. To keep the banners, set *Show new ones* to *Off*. If you turn off the banners of an app in Windows itself,
-leave its notifications in the notification center on: Aeryn reads them there.
+leave its notifications in the notification center on: Ailune reads them there.
 
 A right click on a message, in the pill or in the home panel, keeps its app quiet from then on. If it only said that a window or an icon flashes, that
 alone can be ignored. *Settings → Notifications* lists both.
@@ -150,32 +150,32 @@ alone can be ignored. *Settings → Notifications* lists both.
 Replacing a part of the system is only acceptable if it can never leave you without one.
 
 - What the taskbar was like is written down **before** it is hidden.
-- A second, tiny process waits for the first. When Aeryn quits, crashes or is killed, even together with its process tree, that one
-  puts the taskbar back. After a crash it also starts Aeryn again, unless it had been running for less than a minute.
+- A second, tiny process waits for the first. When Ailune quits, crashes or is killed, even together with its process tree, that one
+  puts the taskbar back. After a crash it also starts Ailune again, unless it had been running for less than a minute.
 - No system file is touched, nothing is injected into other programs, no administrator rights are needed.
-- If all else fails: `aeryn --restore`.
+- If all else fails: `ailune --restore`.
 
 ## Getting it
 
-There is no release yet. Once there is one, it will be on the [releases page](https://github.com/SoliraZ/Aeryn/releases):
-`aeryn.exe`, or `aeryn-arm64.exe` for a PC with an ARM processor. Until then, build it yourself (below). It is one file:
+There is no release yet. Once there is one, it will be on the [releases page](https://github.com/SoliraZ/Ailune/releases):
+`ailune.exe`, or `ailune-arm64.exe` for a PC with an ARM processor. Until then, build it yourself (below). It is one file:
 
 ```
-aeryn.exe --try        beside the Windows taskbar, no keys taken
-aeryn.exe              the real thing
-aeryn.exe --install    copies it to your programs, with a shortcut
+ailune.exe --try        beside the Windows taskbar, no keys taken
+ailune.exe              the real thing
+ailune.exe --install    copies it to your programs, with a shortcut
 ```
 
-The last one is also a button under *Settings → General* while Aeryn is not installed.
+The last one is also a button under *Settings → General* while Ailune is not installed.
 
 The file is not signed, so Windows may warn about it the first time. To build it yourself, get [Rust](https://rustup.rs) and the
 Visual Studio C++ build tools, and run `cargo build --release`; the program is then in `target\release`.
 
 **If Microsoft Defender calls it a trojan**, first check that your file is the published one. In PowerShell, this should print the sum
-that the [release page](https://github.com/SoliraZ/Aeryn/releases) shows next to the file:
+that the [release page](https://github.com/SoliraZ/Ailune/releases) shows next to the file:
 
 ```
-(Get-FileHash .\aeryn.exe -Algorithm SHA256).Hash
+(Get-FileHash .\ailune.exe -Algorithm SHA256).Hash
 ```
 
 If it differs, do not run the file. If it is the same, you have the published file, and Microsoft can look at it again: send it as
@@ -183,39 +183,39 @@ a [suspected false alarm](https://www.microsoft.com/wdsi/filesubmission), with t
 machine learning and not from a known virus, but only Microsoft can take the detection back. Please leave Defender switched on.
 
 Each release also carries a proof that GitHub built it from the source of its tag:
-`gh attestation verify aeryn.exe -R SoliraZ/Aeryn`.
+`gh attestation verify ailune.exe -R SoliraZ/Ailune`.
 
 `--quit` ends it, and `--uninstall` (or *Installed apps* in Windows) removes it, with everything it added elsewhere. Settings, to-dos and the rest live in
-`%LOCALAPPDATA%\Aeryn`; `config.toml` can be edited by hand, and a change counts as soon as the file is saved. They are only deleted if you say so.
+`%LOCALAPPDATA%\Ailune`; `config.toml` can be edited by hand, and a change counts as soon as the file is saved. They are only deleted if you say so.
 *Settings → Privacy* writes the settings into a file for another PC, and reads them from one.
 
 Needs Windows 11, on x64 or ARM64. It is made on build 26300 and used on others.
 
 **Updates** come from inside. When there is a new version, the pill says so; a click shows what is new, and *Update now* brings
-it. Aeryn is back within a second or two, with the timer still running. If the new version does not start, the old one takes its place
+it. Ailune is back within a second or two, with the timer still running. If the new version does not start, the old one takes its place
 again. Nothing is installed without that click, and *Settings → About* has a switch to stop looking.
 
 ## Privacy
 
 There is no telemetry and no account. One thing is on from the start, and can be switched off under *Settings → About*: a few times a
-day Aeryn asks GitHub whether there is a new version. GitHub sees what it sees of every visitor, an address and the name of the program. Everything
+day Ailune asks GitHub whether there is a new version. GitHub sees what it sees of every visitor, an address and the name of the program. Everything
 else talks to the network only once you switch it on:
 
 | | |
 |---|---|
-| New versions | nothing about you or your computer, to [GitHub](https://github.com/SoliraZ/Aeryn/releases) |
+| New versions | nothing about you or your computer, to [GitHub](https://github.com/SoliraZ/Ailune/releases) |
 | Weather, and the air if you ask for it | what you type to find your town, then its coordinates (or those of where you are, to about a kilometre, if you choose that), to [Open-Meteo](https://open-meteo.com) |
 | GitHub activity | your public contributions page, once you enter a user name |
 | Calendars | the `.ics` addresses you add |
 | Lyrics | title and artist of each song you play, once, to [LRCLIB](https://lrclib.net) |
-| AI plan limits | the `https://` addresses you add, if any; Claude Code and Codex ask their own makers when you let Aeryn start them |
+| AI plan limits | the `https://` addresses you add, if any; Claude Code and Codex ask their own makers when you let Ailune start them |
 
 Login codes are found by looking at notifications on your computer, stay there, and are never written to the disk unless you
 pin one. The clipboard list, pictures included, is a folder on your computer and nothing else, encrypted for your Windows account; a picture
 you drag out or open is an ordinary file from then on. The list can be switched off, and
 leaves out what password managers mark as private, and text that looks like an access key. AI plan limits come from files T3 Code, the Claude app, Codex and, if you
-switch it on, Orca keep on your computer and from the status line of Claude Code, which you can connect and disconnect in the settings. If you allow it there, Aeryn
-also starts Claude Code and Codex now and then, hidden, to ask them how much is left. They use their own sign-in; Aeryn never signs in anywhere,
+switch it on, Orca keep on your computer and from the status line of Claude Code, which you can connect and disconnect in the settings. If you allow it there, Ailune
+also starts Claude Code and Codex now and then, hidden, to ask them how much is left. They use their own sign-in; Ailune never signs in anywhere,
 and never reads the keys of another program. The pictures of people in notifications come from the list of notifications Windows keeps, which
 is only read while the home panel, the pill or login codes need it.
 
@@ -225,19 +225,19 @@ A program in the place of the taskbar sees more than most. None of this leaves y
   [a hook](crates/platform/src/keys.rs), which some virus scanners warn about. It knows which keys are down, picks out its shortcuts and lets the rest through;
   only while the window switcher is open it takes what you type there. It is gone once the Windows key, Alt+Tab, the volume keys, Win+V and *Small changes*
   are switched off. The colour picker has one of its own while you choose.
-- **Sound.** While the wave of the music is on the screen, Aeryn measures what the speakers play. Nothing is kept but the height of five bars. It never
+- **Sound.** While the wave of the music is on the screen, Ailune measures what the speakers play. Nothing is kept but the height of five bars. It never
   records a microphone or a camera, and only asks Windows which programs do.
-- **Screen.** Windows draws the previews of windows itself, without giving Aeryn the pictures. Only the colour picker looks at the screen, at the one point
+- **Screen.** Windows draws the previews of windows itself, without giving Ailune the pictures. Only the colour picker looks at the screen, at the one point
   under the pointer.
 - **Files of others.** The list of notifications of Windows, the recent files, the names of new downloads if you want to be told, the lists of games of Steam, and
   what T3 Code, the Claude app, Codex, Copilot, OpenCode and Orca keep about limits and sessions. Changed are only the status line of Claude Code when you connect it, with a copy of the old
-  file beside it, and the shortcut to a recent file that you take off the list. If Smooth was connected to Claude Code after Aeryn, removing Aeryn also puts your
+  file beside it, and the shortcut to a recent file that you take off the list. If Smooth was connected to Claude Code after Ailune, removing Ailune also puts your
   earlier line where Smooth keeps it.
 
 ## Several accounts of Claude Code
 
 If you keep them apart with `CLAUDE_CONFIG_DIR`, each account shows up on its own, named after its folder: `.claude-work` is *Claude work*.
-Aeryn connects one folder by itself. For the others, copy the `statusLine` part of that `settings.json` into theirs. Claude Code inside
+Ailune connects one folder by itself. For the others, copy the `statusLine` part of that `settings.json` into theirs. Claude Code inside
 WSL can use the same command, with the path of Linux and `WSLENV=CLAUDE_CONFIG_DIR` in front of it.
 
 ## Limits from anywhere
@@ -267,8 +267,8 @@ Where you pay by use there is no share, only what is left. Give that instead, or
 `currency` is a code of three letters, or a word such as `credits`. `maker` names the service an account belongs to, so that accounts of one
 service stand together. What [DeepSeek](https://api-docs.deepseek.com/api/get-user-balance/) and
 [OpenRouter](https://openrouter.ai/docs/api/api-reference/credits/get-remaining-credits) answer to a question for the balance is understood as
-it is: a script that asks them every now and then and saves the answer is enough. The key stays with that script; Aeryn has no place for one,
-and it does not belong into an address either. What `agy usage --json` of Antigravity prints is understood in the same way. Aeryn does not start
+it is: a script that asks them every now and then and saves the answer is enough. The key stays with that script; Ailune has no place for one,
+and it does not belong into an address either. What `agy usage --json` of Antigravity prints is understood in the same way. Ailune does not start
 that one, because Google does not want other programs to.
 
 ## Known limits
@@ -278,7 +278,7 @@ that one, because Google does not want other programs to.
 - Night light has no public interface. Its tile switches it as long as Windows writes it down the way it does today, and
   otherwise opens the page Windows has for it. Casting has none either, so that tile always opens the page.
 - While a program that runs as administrator is in front, Windows keeps its keys from normal programs, and some games do the same. The Start
-  menu of Windows may be seen there for a moment before the one of Aeryn takes its place, and Alt+Tab is the one of Windows.
+  menu of Windows may be seen there for a moment before the one of Ailune takes its place, and Alt+Tab is the one of Windows.
 - Some parts have only been tested with made-up data, because the computer they were written on does not have the hardware:
   battery, laptop brightness, joining a Wi-Fi network.
 - Touch screens have been tried on one computer only. Not tried at all: input method editors, games in exclusive full screen.
@@ -301,8 +301,8 @@ that one, because Google does not want other programs to.
 The program is free software under the [GNU GPL, version 3](LICENSE). `motion`, `shapes` and `compose` can be used in anything, under
 MIT or Apache 2.0. Weather data by [Open-Meteo](https://open-meteo.com), CC BY 4.0.
 
-Aeryn is made from Smooth by the Smooth contributors, under the same licences; their copyright stays theirs. The source of every
+Ailune is made from Smooth by the Smooth contributors, under the same licences; their copyright stays theirs. The source of every
 release is the one of its tag in this repository.
 
-Aeryn is an independent project: not affiliated with or endorsed by the authors of Smooth, nor by Microsoft. Windows is a
+Ailune is an independent project: not affiliated with or endorsed by the authors of Smooth, nor by Microsoft. Windows is a
 trademark of Microsoft.
