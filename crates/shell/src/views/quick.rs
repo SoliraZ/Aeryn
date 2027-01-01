@@ -1,5 +1,6 @@
 //! Quick settings: what the status island grows into.
 use super::bar::{battery_color, device_color, device_glyph, net_glyph, percent, volume_glyph};
+use crate::signs;
 use crate::state::*;
 use crate::ui::*;
 use smooth_compose::painter::Shared;
@@ -428,7 +429,7 @@ fn disc(ui: &Ui, r: Rect, glyph: char, on: bool, ink: Option<smooth_core::color:
     } else {
         ui.plate(r, 21.0, c.badge);
     }
-    ui.p.icon(glyph, r, 19.0, ink.unwrap_or(if on { c.on_accent } else { c.text }));
+    ui.p.icon(if on { signs::solid(glyph) } else { glyph }, r, 19.0, ink.unwrap_or(if on { c.on_accent } else { c.text }));
 }
 
 /// The two lines of a row: a name, and how things stand.
@@ -478,7 +479,7 @@ fn wide(ui: &mut Ui, r: Rect, t: Tile, glyph: char, title: &str, sub: &str, on: 
     } else {
         ui.plate(i, 21.0, c.badge);
     }
-    ui.p.icon(glyph, i, 20.0, if on { c.on_accent } else { c.text });
+    ui.p.icon(if on { signs::solid(glyph) } else { glyph }, i, 20.0, if on { c.on_accent } else { c.text });
     a.cut_left(10.0);
     if let Some(m) = more {
         let b = a.cut_right(18.0);
@@ -504,7 +505,7 @@ fn small(ui: &mut Ui, r: Rect, t: Tile, glyph: char, label: &str, on: Option<boo
         } else {
             ui.plate(pill, 25.0, c.card);
         }
-        ui.p.icon(glyph, pill, 20.0, if lit { c.on_accent } else { c.text });
+        ui.p.icon(if lit { signs::solid(glyph) } else { glyph }, pill, 20.0, if lit { c.on_accent } else { c.text });
         a.cut_top(7.0);
     }
     // The cell is as wide as the row has room for, and the name reaches a little beyond it.
@@ -674,7 +675,7 @@ fn bar(ui: &mut Ui, r: Rect, v: f32, glyph: char, name: &str, value: &str, slide
     for (part, ink) in [(done, c.on_chosen), (rest, c.text)] {
         ui.p.clip(part);
         let mut q = r.inset(16.0, 0.0);
-        ui.p.icon(glyph, q.cut_left(20.0), 18.0, ink);
+        ui.p.icon(signs::solid(glyph), q.cut_left(20.0), 18.0, ink);
         q.cut_left(10.0);
         if ui.st.cfg.quick.percent {
             let w = ui.p.measure(value, 14.0, 600) + 2.0;
@@ -822,10 +823,10 @@ fn foot(ui: &mut Ui, mut row: Rect) {
         capsule(ui, row.cut_left(26.0).center(26.0, 13.0), b.percent, battery_color(b, &c, c.text));
         // Never by the colour alone.
         if b.saver {
-            ui.p.icon(g::LEAF, row.cut_left(16.0), 12.0, c.warn);
+            ui.p.icon(signs::solid(g::LEAF), row.cut_left(16.0), 12.0, c.warn);
         }
         if b.charging || b.plugged {
-            ui.p.icon(g::BOLT, row.cut_left(16.0), 12.0, c.text);
+            ui.p.icon(signs::solid(g::BOLT), row.cut_left(16.0), 12.0, c.text);
         }
         row.cut_left(7.0);
         let value = smooth_core::i18n::percent(b.percent);
@@ -850,7 +851,7 @@ fn foot(ui: &mut Ui, mut row: Rect) {
 }
 
 /// A battery, filled as far as it is charged.
-fn capsule(ui: &Ui, r: Rect, percent: u8, col: smooth_core::color::Color) {
+pub(super) fn capsule(ui: &Ui, r: Rect, percent: u8, col: smooth_core::color::Color) {
     let mut r = r;
     // The small one of the last row, and the large one of the page about the battery.
     let radius = (r.h * 0.3).min(9.0);
@@ -1092,7 +1093,7 @@ pub fn body(ui: &mut Ui, q: Quick) {
                     disc(ui, i, g::WIFI[(w.signal as usize / 25).clamp(1, 4)], w.connected, None);
                     // The waves that do not arrive stay faintly, so that a weak one does not look like a dot.
                     let ink = if w.connected { c.on_accent } else { c.text };
-                    ui.p.icon(g::WIFI[4], i, 19.0, ink.alpha(0.3));
+                    ui.p.icon(if w.connected { signs::solid(g::WIFI[4]) } else { g::WIFI[4] }, i, 19.0, ink.alpha(0.3));
                 }
                 q.cut_left(10.0);
                 if w.secure {

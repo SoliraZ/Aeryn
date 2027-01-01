@@ -246,7 +246,15 @@ pub fn radius(st: &State, what: &What, (w, h): (f32, f32)) -> f32 {
     round * st.cfg.look.corners / 100.0
 }
 
+/// Quick settings and the bar have signs of their own, the rest those of the icon font.
+fn signs(ui: &Ui, w: &What) {
+    if matches!(w, What::Island(_) | What::Quick(_)) {
+        ui.p.draw_signs(crate::signs::of);
+    }
+}
+
 pub fn draw(ui: &mut Ui, w: &What) {
+    signs(ui, w);
     match w {
         What::Island(i) => bar::draw(ui, *i),
         What::Home => home::draw(ui),
@@ -280,6 +288,7 @@ pub use bar::singing;
 pub use home::{crowded_out, day, day_row};
 /// The scrolled part, if `draw` declared one. The area is as wide as the window onto it.
 pub fn body(ui: &mut Ui, w: &What) {
+    signs(ui, w);
     match w {
         What::Home | What::Player => home::body(ui),
         What::Start => start::body(ui),
