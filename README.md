@@ -1,6 +1,6 @@
 <h1 align="center">Aeryn</h1>
 <p align="center">A shell for Windows 11: a floating bar of glass islands, and one pill that grows into whatever you need.</p>
-<p align="center"><a href="CHANGELOG-AERYN.md">What is new</a> · <a href="CONTRIBUTING.md">Changing it</a></p>
+<p align="center"><a href="CHANGELOG-AILUNE.md">What is new</a> · <a href="CONTRIBUTING.md">Changing it</a></p>
 
 **Aeryn is a modified version of [Smooth](https://github.com/fursonek/smooth)**, changed since December 2026. It starts from
 Smooth 0.7.1 and goes its own way, mostly in how it looks. It installs beside Smooth and keeps its own settings.

@@ -70,7 +70,7 @@ The command names the texts that were cut.
 
 ## Making a release
 
-1. Write a section `## x.y.z` at the top of [CHANGELOG-AERYN.md](CHANGELOG-AERYN.md). It is the text of the release and what people read before they update.
+1. Write a section `## x.y.z` at the top of [CHANGELOG-AILUNE.md](CHANGELOG-AILUNE.md). It is the text of the release and what people read before they update.
    Use headings, lists and plain sentences; the program shows nothing else.
 2. Set the same version in `Cargo.toml`, and run `cargo check` so that `Cargo.lock` follows.
 3. Commit, get it into `main` through a pull request, then `git tag aeryn-vx.y.z` on `main` and `git push origin aeryn-vx.y.z`.
