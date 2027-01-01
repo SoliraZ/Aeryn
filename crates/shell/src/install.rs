@@ -147,8 +147,10 @@ pub fn uninstall() -> Done {
     call(Call::Quit);
     std::thread::sleep(Duration::from_millis(1500));
     taskbar::restore();
-    // While Smooth runs us as the line it found, the user's own could not be given back: keep what remembers it.
-    if claude_undo().is_ok() && !calls_us(line_kept_by_smooth().as_deref()) {
+    let undone = claude_undo().is_ok();
+    // While Smooth still runs us as the line it found, the user's own is not given back: keep what remembers it.
+    let released = release_smooth(&smooth_line(), &earlier_line());
+    if undone && released {
         // Both were only there to give the status line back.
         for f in [earlier_line(), before_us(&claude_settings())] {
             let _ = std::fs::remove_file(f);
@@ -206,8 +208,43 @@ fn calls_us(kept_by_smooth: Option<&str>) -> bool {
 fn worth_keeping(found: &str, kept_by_smooth: Option<&str>) -> bool {
     !found.contains(FLAG) && !(found.contains(SMOOTH_FLAG) && calls_us(kept_by_smooth))
 }
+/// Where Smooth keeps the line it found.
+fn smooth_line() -> PathBuf {
+    util::smooth_dir().join("claude-line.txt")
+}
 fn line_kept_by_smooth() -> Option<String> {
-    std::fs::read_to_string(util::smooth_dir().join("claude-line.txt")).ok()
+    std::fs::read_to_string(smooth_line()).ok()
+}
+
+/// Whether a line is the one we write and nothing more. A command of the user's own around it is theirs to change.
+fn just_us(line: &str) -> bool {
+    let line = line.trim();
+    // A path with spaces is quoted by us: without quotes, what has spaces is more than a path.
+    let plain = |path: &str| path.starts_with('"') || !path.contains(' ');
+    copy(line).is_some() && line.strip_suffix(FLAG).is_some_and(|path| plain(path.trim()))
+}
+/// This program is about to go: where Smooth would go on running it, Smooth gets the line we kept, or none. The only
+/// time Aeryn writes in the folder of Smooth. Says whether our note of the user's line can be forgotten.
+fn release_smooth(theirs: &Path, ours: &Path) -> bool {
+    let kept = std::fs::read_to_string(theirs).ok();
+    if !kept.as_deref().is_some_and(just_us) {
+        return !calls_us(kept.as_deref());
+    }
+    let earlier = match std::fs::read_to_string(ours) {
+        Ok(line) => Some(line).filter(|l| !l.trim().is_empty()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        // There is a line, but not one we can hand over: better to leave both as they are.
+        Err(_) => return false,
+    };
+    match earlier {
+        Some(line) if !line.contains(FLAG) && !line.contains(SMOOTH_FLAG) => write_atomic(theirs, line.as_bytes()).is_ok(),
+        // Smooth must not run itself. What we kept stays with us, as it may hold something of the user's.
+        Some(_) => {
+            let _ = std::fs::remove_file(theirs);
+            false
+        }
+        None => std::fs::remove_file(theirs).is_ok(),
+    }
 }
 
 fn claude_settings() -> PathBuf {
@@ -349,8 +386,70 @@ pub fn claude_line() {
 
 #[cfg(test)]
 mod tests {
-    use super::{calls_us, copy, starts, worth_keeping};
-    use std::path::Path;
+    use super::{calls_us, copy, release_smooth, starts, worth_keeping};
+    use std::path::{Path, PathBuf};
+
+    const OURS: &str = "C:/Apps/aeryn.exe --aeryn-statusline";
+
+    /// What Smooth keeps and what we keep, in a folder of the test's own: never the real ones.
+    fn kept(test: &str, theirs: Option<&str>, ours: Option<&str>) -> (PathBuf, PathBuf) {
+        let dir = std::env::temp_dir().join(format!("aeryn-release-{test}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let files = (dir.join("smooth.txt"), dir.join("aeryn.txt"));
+        for (file, line) in [(&files.0, theirs), (&files.1, ours)] {
+            if let Some(line) = line {
+                std::fs::write(file, line).unwrap();
+            }
+        }
+        files
+    }
+    /// What Smooth keeps afterwards, and whether our note may go.
+    fn released(test: &str, theirs: Option<&str>, ours: Option<&str>) -> (Option<String>, bool) {
+        let (smooth, aeryn) = kept(test, theirs, ours);
+        let free = release_smooth(&smooth, &aeryn);
+        let left = std::fs::read_to_string(&smooth).ok();
+        assert_eq!(std::fs::read_to_string(&aeryn).ok().as_deref(), ours, "ours is only read");
+        std::fs::remove_dir_all(smooth.parent().unwrap()).unwrap();
+        (left, free)
+    }
+
+    #[test]
+    fn gives_smooth_the_users_line_in_place_of_ours() {
+        for (n, theirs) in [OURS, "\"C:/My Apps/aeryn.exe\" --aeryn-statusline\n"].into_iter().enumerate() {
+            assert_eq!(released(&format!("give{n}"), Some(theirs), Some("ccusage statusline")), (Some("ccusage statusline".into()), true));
+        }
+    }
+    #[test]
+    fn leaves_smooth_without_a_line_when_there_was_none() {
+        assert_eq!(released("none", Some(OURS), None), (None, true));
+        assert_eq!(released("blank", Some(OURS), Some("")), (None, true));
+    }
+    #[test]
+    fn never_makes_smooth_run_itself_or_us() {
+        for (n, ours) in ["C:/Apps/smooth.exe --claude-statusline", "bash -c 'C:/Apps/smooth.exe --claude-statusline | head -1'", OURS].into_iter().enumerate() {
+            // Our note stays: it may hold something of the user's.
+            assert_eq!(released(&format!("loop{n}"), Some(OURS), Some(ours)), (None, false), "{ours}");
+        }
+    }
+    #[test]
+    fn leaves_alone_what_is_not_exactly_our_line() {
+        for (n, theirs) in
+            ["bash -c 'C:/Apps/aeryn.exe --aeryn-statusline | head -1'", "C:/Apps/aeryn.exe --aeryn-statusline | head -1", "C:/wrap.exe --then aeryn.exe --aeryn-statusline"].into_iter().enumerate()
+        {
+            assert_eq!(released(&format!("wrap{n}"), Some(theirs), Some("ccusage statusline")), (Some(theirs.into()), false), "{theirs}");
+        }
+        assert_eq!(released("other", Some("ccusage statusline"), Some("mine")), (Some("ccusage statusline".into()), true));
+        assert_eq!(released("absent", None, Some("mine")), (None, true));
+    }
+    #[test]
+    fn keeps_both_when_our_note_cannot_be_read() {
+        let (smooth, aeryn) = kept("unread", Some(OURS), None);
+        std::fs::create_dir(&aeryn).unwrap();
+        assert!(!release_smooth(&smooth, &aeryn));
+        assert_eq!(std::fs::read_to_string(&smooth).unwrap(), OURS);
+        std::fs::remove_dir_all(smooth.parent().unwrap()).unwrap();
+    }
 
     #[test]
     fn notices_that_the_copy_to_start_is_gone() {
