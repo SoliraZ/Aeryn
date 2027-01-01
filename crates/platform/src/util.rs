@@ -63,7 +63,8 @@ pub fn data_dir() -> PathBuf {
     base.join(smooth_core::APP)
 }
 
-/// Where Smooth keeps its own. Only ever read, to get along with a copy of it on the same computer.
+/// Where Smooth keeps its own. Read to get along with a copy of it on the same computer, and written only when Aeryn is
+/// removed while Smooth still runs it as the status line of Claude Code.
 pub fn smooth_dir() -> PathBuf {
     if let Some(p) = std::env::var_os("SMOOTH_HOME") {
         return p.into();

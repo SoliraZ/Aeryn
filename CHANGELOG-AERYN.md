@@ -12,3 +12,5 @@ The first version of Aeryn, made from Smooth 0.7.1.
 
 - The program has its own name, its own settings and its own place among your programs, so it can be installed beside Smooth.
 - It updates from the releases of Aeryn only.
+- Removing Aeryn does not break the status line of Claude Code when you connected Smooth to it afterwards: Smooth gets the line
+  you had before back.
