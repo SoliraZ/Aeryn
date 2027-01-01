@@ -1771,7 +1771,7 @@ impl App {
             Msg::Sound(mut s) => {
                 let louder = s.stepped.take().and_then(|(exe, v)| Some((st.owner.get(&st.wins.iter().find(|w| w.exe == exe)?.hwnd)?.clone(), v)));
                 // While a slider is being dragged it knows better.
-                let mine = matches!(&self.grab, crate::input::Grab::Slide(Slide::Volume | Slide::App(_), ..));
+                let mine = matches!(&self.grab, crate::input::Grab::Slide(Slide::Volume | Slide::App(_) | Slide::Mixer(_), ..));
                 if !mine && st.sound != s {
                     let turned = st.sound.device == s.device && (st.sound.volume, st.sound.muted) != (s.volume, s.muted);
                     smooth_platform::indicator::volume_ends(s.volume <= 0.0 || s.volume >= 1.0);

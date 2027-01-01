@@ -1262,7 +1262,7 @@ fn sessions(ui: &mut Ui, mut a: Rect) {
         if full >= 20.0 {
             ui.p.fill(rect(line.x + full - THUMB - 1.5, line.y + 5.0, 3.0, 12.0), 1.5, c.on_chosen.alpha(0.55));
         }
-        let s = ui.spot(line, &name, 0.0, Act::Slide(Slide::App(s.exe.clone())));
+        let s = ui.spot(line, &name, 0.0, Act::Slide(Slide::Mixer(s.exe.clone())));
         s.role = Role::Slider;
         s.glow = None;
         s.value = v;
