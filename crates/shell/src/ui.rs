@@ -352,7 +352,7 @@ impl<'a, 'p> Ui<'a, 'p> {
     pub fn wash(&self, r: Rect, radius: f32, tint: Color, to: f32) {
         match self.c.edge {
             Some(_) => self.plate(r, radius, self.c.card),
-            None => self.p.fill_gradient(r, radius, &[(0.0, tint.alpha(0.26)), (1.0, tint.alpha(to))], true),
+            None => self.p.fill_gradient(r, radius, &[(0.0, tint.alpha(smooth_core::color::WASH[0])), (1.0, tint.alpha(to))], true),
         }
     }
     /// Make an area clickable.

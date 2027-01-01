@@ -230,6 +230,9 @@ fn accent_of(dark: bool, hue: f32, marks: &[Color]) -> (Color, Color) {
     (accent, on)
 }
 
+/// How strong a wash is where it begins, and about where it ends.
+pub const WASH: [f32; 2] = [0.21, 0.07];
+
 /// How much of the glass is colour, for the setting of the tint. The rest lets through what is behind.
 pub fn body(strength: f32) -> f32 {
     1.0 - (1.0 - strength.clamp(0.3, 0.95)) * 0.2
@@ -388,11 +391,28 @@ impl Palette {
     }
     /// Another colour, such as that of an album cover, the way the accent of this look would be made of it.
     pub fn accented(&self, c: Color) -> Color {
-        if c.hsl().1 < 0.1 {
-            return c;
+        let (behind, end, back) = if self.dark { (Color::WHITE, Color::WHITE, Color::BLACK) } else { (Color::BLACK, Color::BLACK, Color::WHITE) };
+        let panel: Vec<Color> = self.tint.iter().chain([&self.island]).flat_map(|&t| [t.alpha(1.0), over(t, behind)]).collect();
+        let marks: Vec<Color> = panel.iter().copied().chain(panel.iter().map(|&g| over(self.card, g))).collect();
+        // It also lies on a wash of itself, which moves with it.
+        let washed = |c: Color| panel.iter().flat_map(move |&g| WASH.map(|a| over(c.alpha(a), g)));
+        let shows = |c: Color| least(c, &marks.iter().copied().chain(washed(c)).collect::<Vec<_>>()) >= 3.0;
+        let mut out = if c.hsl().1 < 0.1 { c } else { accent_of(self.dark, c.hsl().0, &marks).0 };
+        for _ in 0..40 {
+            if shows(out) {
+                break;
+            }
+            out = out.mix(end, 0.06);
         }
-        let card = over(self.card, self.solid);
-        accent_of(self.dark, c.hsl().0, &[self.solid, card]).0
+        // A wash of a very bright colour, or a very dark one, takes the words on it with it.
+        for _ in 0..40 {
+            let next = out.mix(back, 0.06);
+            if least(self.text, &washed(out).collect::<Vec<_>>()) >= 4.5 || !shows(next) {
+                break;
+            }
+            out = next;
+        }
+        out
     }
     /// Only the colours of the theme, and nothing that lets the desktop shine through.
     pub fn contrast(c: Contrast) -> Self {
@@ -516,16 +536,53 @@ mod tests {
         println!("least [secondary, accent on card, ink on accent, text]: light {:?} dark {:?}", low[0], low[1]);
     }
 
+    /// Accents and covers of every hue, and greys.
+    fn colours() -> Vec<Color> {
+        let greys = [0x000000, 0x595959, 0x888888, 0xbbbbbb, 0xffffff].map(rgb);
+        let pastel = [0x7aa2f7, 0xfacc15, 0x4ade80, 0xf472b6].map(rgb);
+        (0..360).step_by(30).map(|h| Color::from_hsl(h as f32, 0.9, 0.5)).chain(greys).chain(pastel).collect()
+    }
+    /// The signs of an accent, also with the glass as thin or as thick as it can be set.
+    fn check_accent(p: &Palette, what: &str) {
+        let cards = grounds(p, &panel_and_island(p), &[None, Some(p.card)]);
+        assert!(least(p.accent, &cards) >= 3.0, "{what}: {}", least(p.accent, &cards));
+        assert!(p.on_accent.contrast(p.accent) >= 4.5, "{what} ink: {}", p.on_accent.contrast(p.accent));
+    }
+
     #[test]
     fn a_chosen_accent_keeps_the_panel_and_stays_readable() {
-        for c in [0x7aa2f7, 0xfacc15, 0x4ade80, 0xf472b6, 0xffffff, 0x000000] {
+        for wall in walls() {
             for dark in [true, false] {
-                let wall = Some(Wall::plain(30.0));
-                let c = if dark { readable(rgb(c)) } else { rgb(c) };
-                let (p, own) = (Palette::new(dark, wall, Some(c), 0.62), Palette::new(dark, wall, None, 0.62));
-                assert_eq!((p.tint, p.chosen), (own.tint, own.chosen));
-                let cards = grounds(&p, &panel_and_island(&p), &[None, Some(p.card)]);
-                assert!(least(p.accent, &cards) >= 3.0 && p.on_accent.contrast(p.accent) >= 4.5, "{c:?} dark {dark}");
+                for strength in [0.3, 0.62, 0.95] {
+                    let own = Palette::new(dark, wall, None, strength);
+                    check_accent(&own, &format!("{wall:?} dark {dark} at {strength}"));
+                    for c in colours() {
+                        let c = if dark { readable(c) } else { c };
+                        let p = Palette::new(dark, wall, Some(c), strength);
+                        assert_eq!((p.tint, p.chosen), (own.tint, own.chosen));
+                        check_accent(&p, &format!("{c:?} on {wall:?} dark {dark} at {strength}"));
+                    }
+                }
+            }
+        }
+    }
+
+    /// The player: a wash in the colour of the cover, with the bar and the words on it.
+    #[test]
+    fn the_colour_of_a_cover_shows_on_its_wash() {
+        for wall in walls() {
+            for dark in [true, false] {
+                let p = Palette::new(dark, wall, None, 0.62);
+                for cover in colours() {
+                    let tint = p.accented(cover);
+                    let washes = WASH.map(|a| Some(tint.alpha(a)));
+                    let below = grounds(&p, &panel_and_island(&p), &[None, Some(p.card), washes[0], washes[1]]);
+                    assert!(least(tint, &below) >= 3.0, "{cover:?} on {wall:?} dark {dark}: {}", least(tint, &below));
+                    let washed = grounds(&p, &panel_and_island(&p), &washes);
+                    assert!(least(p.text, &washed) >= 4.5, "{cover:?} on {wall:?} dark {dark} words: {}", least(p.text, &washed));
+                    // The icons beside them are grey.
+                    assert!(least(p.dim, &washed) >= 3.0, "{cover:?} on {wall:?} dark {dark} icons: {}", least(p.dim, &washed));
+                }
             }
         }
     }
