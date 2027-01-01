@@ -111,6 +111,8 @@ fn data(h: HWND) -> APPBARDATA {
     APPBARDATA { cbSize: size_of::<APPBARDATA>() as u32, hWnd: h, ..Default::default() }
 }
 /// The question goes through our own tray host, which hides the truth from everybody else. This shows it who asks.
+/// The same number as in Smooth, whose tray host may be the one that answers: with another, a taskbar that Smooth hides
+/// would be noted as one that was in view.
 pub const OURSELVES: isize = 0x536D_6F6F;
 fn state() -> u32 {
     let mut d = data(HWND::default());
