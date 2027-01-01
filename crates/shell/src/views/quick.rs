@@ -238,7 +238,7 @@ fn small_name(st: &State, dark: bool, t: Tile) -> &'static str {
 fn cells(row: usize) -> (usize, f32) {
     let n = row.max(SMALL_COLS);
     // Names reach into the gaps between the cells.
-    (n, (COLUMN - 8.0 * (n as f32 - 1.0)) / n as f32 + 8.0)
+    (n, (COLUMN - 8.0 * (n as f32 - 1.0)) / n as f32 + 6.0)
 }
 /// The size of such a name and how many lines it takes. A word that is too long gets smaller letters: it is not cut apart.
 fn name_fit(sh: &Shared, name: &str, room: f32) -> (f32, usize) {
@@ -247,7 +247,9 @@ fn name_fit(sh: &Shared, name: &str, room: f32) -> (f32, usize) {
     // Chinese and Japanese can be broken anywhere.
     let anywhere = name.chars().any(|c| ('\u{2e80}'..'\u{a000}').contains(&c));
     let size = if anywhere || longest <= room { NAME } else { (NAME * (room - 1.0) / longest).max(10.0) };
-    (size, if wide(name) * size / NAME <= room { 1 } else { 2 })
+    // As it will be laid out, which is not always as its width would have it.
+    let high = sh.measure(name, size, 600, Some(room)).1;
+    (size, if high > size * 2.0 { 2 } else { 1 })
 }
 fn row_height(st: &State, sh: &Shared, dark: bool, row: &[Tile]) -> f32 {
     let room = cells(row.len()).1;
@@ -487,11 +489,11 @@ fn small(ui: &mut Ui, r: Rect, t: Tile, glyph: char, label: &str, on: Option<boo
         a.cut_top(7.0);
     }
     // The cell is as wide as the row has room for, and the name reaches a little beyond it.
-    let room = r.w + 8.0;
+    let room = r.w + 6.0;
     let (size, lines) = name_fit(ui.p.shared(), label, room);
     let (weight, ink) = if lit { (600, c.text) } else { (400, c.dim) };
     let style = TextStyle { size, weight, align: Align::Center, color: ink, wrap: lines > 1 };
-    ui.p.text(label, rect(a.x - 4.0, a.y, room, lines as f32 * LINE), style);
+    ui.p.text(label, rect(a.x - 3.0, a.y, room, lines as f32 * LINE), style);
     let s = ui.spot(r, if t == Tile::Quiet { tr("Do not disturb") } else { label }, 18.0, act);
     s.alt = page(t);
     if let Some(v) = on {
@@ -794,7 +796,7 @@ fn foot(ui: &mut Ui, mut row: Rect) {
     row.cut_left(4.0);
     if let Some(b) = &st.battery {
         if b.percent <= 10 && !b.plugged {
-            ui.p.icon(g::WARNING, row.cut_left(18.0), 15.0, c.bad);
+            ui.p.icon(g::WARNING, row.cut_left(18.0), 15.0, c.alert);
             row.cut_left(4.0);
         }
         capsule(ui, row.cut_left(26.0).center(26.0, 13.0), b.percent, battery_color(b, &c, c.text));
@@ -973,7 +975,7 @@ fn power(ui: &mut Ui, mut a: Rect) {
         ui.text(&value, rect(r.x, r.cy() - 21.0, r.w, 22.0), 17.0, 600, c.text);
         ui.text(&battery(b), rect(r.x, r.cy() + 2.0, r.w, 18.0), 12.0, 400, c.dim);
         if b.percent <= 10 && !b.plugged {
-            ui.p.icon(g::WARNING, r.cut_right(24.0), 18.0, c.bad);
+            ui.p.icon(g::WARNING, r.cut_right(24.0), 18.0, c.alert);
         }
     }
     if let Some(m) = st.mode {
@@ -1046,7 +1048,7 @@ pub fn body(ui: &mut Ui, q: Quick) {
                 let failed = !w.connected && st.net.failed.as_deref() == Some(&w.ssid);
                 ui.plate(card, 20.0, c.card);
                 if failed {
-                    ui.p.stroke(card, 20.0, 1.5, c.bad);
+                    ui.p.stroke(card, 20.0, 1.5, c.alert);
                 }
                 let r = card.cut_top(ROW);
                 let act = click(st, w);
@@ -1058,7 +1060,7 @@ pub fn body(ui: &mut Ui, q: Quick) {
                 let i = q.cut_left(42.0).center(42.0, 42.0);
                 // An alert is a sign of its own, not only another colour.
                 if failed && !joining {
-                    ui.p.icon(g::WARNING, i, 24.0, c.bad);
+                    ui.p.icon(g::WARNING, i, 24.0, c.alert);
                 } else {
                     disc(ui, i, g::WIFI[(w.signal as usize / 25).clamp(1, 4)], w.connected, None);
                 }
@@ -1203,7 +1205,7 @@ fn line(ui: &mut Ui, r: Rect, (t, glyph): (Tile, char), name: &str, (sub, col): 
         if device_color(b, &c) == c.dim {
             capsule(ui, q.cut_right(22.0).center(22.0, 11.0), b, c.text);
         } else {
-            ui.p.icon(g::WARNING, q.cut_right(18.0), 14.0, c.bad);
+            ui.p.icon(g::WARNING, q.cut_right(18.0), 14.0, c.alert);
         }
     }
     q.cut_right(8.0);
@@ -1326,7 +1328,7 @@ mod tests {
             assert_eq!(out.spots.iter().map(|s| s.r.bottom()).fold(0.0, f32::max), h - END);
             let volume = out.spots.iter().find(|s| matches!(s.act, Act::Slide(Slide::Volume))).unwrap().r;
             let above = out.spots.iter().filter(|s| s.r.bottom() <= volume.y && s.r.w > 100.0).count();
-            let cell = |w: f32| (4..=5).any(|n| (cells(n).1 - 8.0 - w).abs() < 0.1);
+            let cell = |w: f32| (4..=5).any(|n| (cells(n).1 - 6.0 - w).abs() < 0.1);
             let below = out.spots.iter().filter(|s| s.r.y >= volume.bottom() && cell(s.r.w)).count();
             let wide = Tile::ALL[..n].iter().filter(|t| t.wide()).count();
             assert_eq!((above, below), (wide, n - wide));

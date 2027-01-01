@@ -427,6 +427,8 @@ pub struct Palette {
     pub good: Color,
     pub warn: Color,
     pub bad: Color,
+    /// The same for a sign or an outline, which need less contrast than words and so stay red.
+    pub alert: Color,
 }
 
 impl Palette {
@@ -545,6 +547,7 @@ impl Palette {
             good: readable_on(if dark { rgb(0x4ade80) } else { rgb(0x166534) }),
             warn: readable_on(if dark { rgb(0xfbbf24) } else { rgb(0x92400e) }),
             bad: readable_on(look.alert),
+            alert: until(look.alert, if dark { Color::WHITE } else { Color::BLACK }, 3.0, &grounds),
         }
     }
     /// The same for an island of the bar.
@@ -607,6 +610,7 @@ impl Palette {
             good: c.text,
             warn,
             bad: warn,
+            alert: warn,
         }
     }
 }
