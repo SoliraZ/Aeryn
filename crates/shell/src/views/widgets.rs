@@ -348,7 +348,7 @@ fn weather(ui: &mut Ui, mut a: Rect) {
         ui.spot(row, &name, 9.0, Act::Forecast(n)).role = Role::Radio(n == st.forecast);
         ui.text(&name, r.cut_left(106.0), 13.0, 400, c.text);
         ui.p.text(sky_glyph(d.sky, true), r.cut_left(28.0), Ui::style(15.0, 400, c.text, smooth_compose::Align::Center));
-        ui.right(&chance(d.rain), r.cut_left(36.0), 11.5, 400, c.accent);
+        ui.right(&chance(d.rain), r.cut_left(36.0), 11.5, 400, c.accent_text);
         ui.right(&degrees(st, d.low), r.cut_left(36.0), 12.5, 400, c.dim);
         ui.right(&degrees(st, d.high), r.cut_right(36.0), 12.5, 600, c.text);
         let b = rect(r.x + 10.0, r.cy() - 2.5, r.w - 14.0, 5.0);
