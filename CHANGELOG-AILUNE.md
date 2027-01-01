@@ -26,6 +26,7 @@ The first version of Ailune, made from Smooth 0.7.2.
 - The bar is lower: its islands and the pill at rest are 36 pixels high, and maximised windows get the room.
 - On a new installation, app icons on the bar are 18 pixels and closer together. An existing settings file keeps its icon size, 26 if you never changed it; the slider in Settings changes it.
 - The Start button has the sign of Ailune, a wing. Squares, your own picture or no button are still there to choose.
+- The program has its own icon, three blades of a wing, in place of the letter.
 - Numbers on app icons are cream in the dark and plum in the light instead of red.
 
 ### Repaired, with Smooth 0.7.2
