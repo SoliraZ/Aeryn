@@ -58,8 +58,6 @@ foreach ($name in -split $widgets) { $all["widget-$name"] = @("widget-$name") }
 foreach ($name in -split $pills) { $all["pill-$name"] = @("pill-$name") }
 foreach ($name in -split $menus) { $all["menu-$name"] = @("menu-$name") }
 # The same views under other conditions.
-$all['quick-drives-small-screen'] = @('quick-drives', 'screen=1366x768')
-$all['quick-all-small-screen'] = @('quick-all', 'screen=1366x768')
 $all['quick-contrast'] = @('quick', 'contrast')
 $all['settings-bar-contrast'] = @('settings-bar', 'contrast')
 foreach ($edge in 'top', 'left', 'right') {
@@ -83,10 +81,13 @@ if (-not $Exe) {
     Push-Location $repository
     try { cargo build -p smooth-shell --locked; if ($LASTEXITCODE) { throw 'the build failed' } }
     finally { Pop-Location }
-    $target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $repository 'target' }
+    # Cargo was run from the repository: a relative folder starts there.
+    $target = if (-not $env:CARGO_TARGET_DIR) { Join-Path $repository 'target' }
+        elseif ([IO.Path]::IsPathRooted($env:CARGO_TARGET_DIR)) { $env:CARGO_TARGET_DIR }
+        else { Join-Path $repository $env:CARGO_TARGET_DIR }
     $Exe = Join-Path $target 'debug\aeryn.exe'
 }
-$Exe = (Resolve-Path $Exe).Path
+$Exe = (Resolve-Path -LiteralPath $Exe).Path
 
 $cut = @()
 $failed = @()
@@ -99,21 +100,21 @@ foreach ($variant in $Variants) {
     foreach ($file in $Views) {
         $view, $options = $all[$file]
         $picture = Join-Path $folder "$file.png"
-        if (Test-Path $picture) { Remove-Item $picture }
+        if (Test-Path -LiteralPath $picture) { Remove-Item -LiteralPath $picture }
         # Quotes have to be escaped to reach the program. With one option it has to stay a list, or it is handed over letter by letter.
         $options = @(@($options) + $settings[$variant] | Where-Object { $_ } | ForEach-Object { $_ -replace '"', '\"' })
         $said = @(& $Exe --render $view $picture @options 2>&1 | ForEach-Object { "$_" })
-        if ($LASTEXITCODE -or -not (Test-Path $picture)) { $failed += "$variant/$file $($said -join ' ')" }
+        if ($LASTEXITCODE -or -not (Test-Path -LiteralPath $picture)) { $failed += "$variant/$file $($said -join ' ')" }
         else {
-            $hash = (Get-FileHash $picture).Hash
-            if ($file -match '-scroll\d$' -and $hash -eq $above) { Remove-Item $picture; continue }
+            $hash = (Get-FileHash -LiteralPath $picture).Hash
+            if ($file -match '-scroll\d$' -and $hash -eq $above) { Remove-Item -LiteralPath $picture; continue }
             $above = $hash
             $cut += $said | Where-Object { $_ } | ForEach-Object { "$variant/$file $_" }
         }
     }
-    Write-Host "$variant done: $(@(Get-ChildItem $folder -Filter *.png).Count) pictures"
+    Write-Host "$variant done: $(@(Get-ChildItem -LiteralPath $folder -Filter *.png).Count) pictures"
 }
-$cut | Set-Content (Join-Path $OutDir 'cut-texts.txt') -Encoding utf8
+$cut | Set-Content -LiteralPath (Join-Path $OutDir 'cut-texts.txt') -Encoding utf8
 
 Write-Host "Written to $OutDir"
 Write-Host "$($cut.Count) lines in cut-texts.txt"
