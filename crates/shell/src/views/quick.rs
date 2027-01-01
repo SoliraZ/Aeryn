@@ -27,6 +27,7 @@ const BAR: f32 = 48.0;
 const MIXER: f32 = 135.0;
 /// The name under a small tile.
 const NAME: f32 = 12.0;
+const SMALLEST: f32 = 10.0;
 const LINE: f32 = 16.0;
 const SMALL_COLS: usize = 4;
 /// The head of a page with the gap below it, and a row of its list with the next gap.
@@ -217,11 +218,12 @@ fn leads(t: Tile) -> bool {
     matches!(t, Tile::Screenshot | Tile::ColourPicker | Tile::Cast | Tile::Project | Tile::Accessibility)
 }
 /// The rows of small tiles: what switches, then what leads further, each in the chosen order.
-fn small_rows(st: &State) -> Vec<Vec<Tile>> {
+fn small_rows(st: &State, sh: &Shared, dark: bool) -> Vec<Vec<Tile>> {
     let (out, switches): (Vec<_>, Vec<_>) = tiles(st, false).into_iter().partition(|t| leads(*t));
-    // There are only five that lead further, and they stand in one row.
-    let out = (!out.is_empty()).then_some(out);
-    switches.chunks(SMALL_COLS).map(<[Tile]>::to_vec).chain(out).collect()
+    // There are only five that lead further. They stand in one row, unless a language has a word too long for that.
+    let room = cells(out.len()).1;
+    let cols = if out.iter().all(|t| fits(sh, small_name(st, dark, *t), room)) { out.len().max(1) } else { SMALL_COLS };
+    switches.chunks(SMALL_COLS).chain(out.chunks(cols)).map(<[Tile]>::to_vec).collect()
 }
 /// What stands under a small tile.
 fn small_name(st: &State, dark: bool, t: Tile) -> &'static str {
@@ -240,13 +242,19 @@ fn cells(row: usize) -> (usize, f32) {
     // Names reach into the gaps between the cells.
     (n, (COLUMN - 8.0 * (n as f32 - 1.0)) / n as f32 + 6.0)
 }
+/// Whether no word of the name has to be cut apart in that room, in the smallest letters.
+fn fits(sh: &Shared, name: &str, room: f32) -> bool {
+    anywhere(name) || name.split_whitespace().all(|w| sh.measure(w, SMALLEST, 600, None).0 <= room)
+}
+/// Chinese and Japanese can be broken anywhere.
+fn anywhere(name: &str) -> bool {
+    name.chars().any(|c| ('\u{2e80}'..'\u{a000}').contains(&c))
+}
 /// The size of such a name and how many lines it takes. A word that is too long gets smaller letters: it is not cut apart.
 fn name_fit(sh: &Shared, name: &str, room: f32) -> (f32, usize) {
     let wide = |s: &str| sh.measure(s, NAME, 600, None).0;
     let (room, longest) = (room, name.split_whitespace().map(wide).fold(0.0, f32::max));
-    // Chinese and Japanese can be broken anywhere.
-    let anywhere = name.chars().any(|c| ('\u{2e80}'..'\u{a000}').contains(&c));
-    let size = if anywhere || longest <= room { NAME } else { (NAME * (room - 1.0) / longest).max(10.0) };
+    let size = if anywhere(name) || longest <= room { NAME } else { (NAME * (room - 1.0) / longest).max(SMALLEST) };
     // As it will be laid out, which is not always as its width would have it.
     let high = sh.measure(name, size, 600, Some(room)).1;
     (size, if high > size * 2.0 { 2 } else { 1 })
@@ -266,7 +274,7 @@ fn row_gap(above: &[Tile], row: &[Tile]) -> f32 {
     }
 }
 fn grid_height(st: &State, sh: &Shared, dark: bool) -> f32 {
-    let rows = small_rows(st);
+    let rows = small_rows(st, sh, dark);
     let gaps: f32 = rows.windows(2).map(|w| row_gap(&w[0], &w[1])).sum();
     rows.iter().map(|r| row_height(st, sh, dark, r)).sum::<f32>() + gaps
 }
@@ -604,7 +612,7 @@ fn small_tile(ui: &mut Ui, r: Rect, t: Tile) {
 fn small_tiles(ui: &mut Ui, mut a: Rect) {
     let (st, dark) = (ui.st, ui.c.dark);
     let mut above: Vec<Tile> = vec![];
-    for row in small_rows(st) {
+    for row in small_rows(st, ui.p.shared(), dark) {
         if !above.is_empty() {
             a.cut_top(row_gap(&above, &row));
         }
