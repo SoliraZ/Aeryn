@@ -305,7 +305,8 @@ fn media(ui: &mut Ui, r: Rect) {
     }
     let artist = if t.artist.is_empty() { tr("Unknown artist") } else { &t.artist };
     ui.text(&t.title, rect(top.x, top.y, top.w, 21.0), 14.5, 600, c.text);
-    ui.text(artist, rect(top.x, top.y + 20.0, top.w, 18.0), 12.5, 400, c.dim);
+    // Small grey words are lost on the wash of the cover.
+    ui.text(artist, rect(top.x, top.y + 20.0, top.w, 18.0), 12.5, 400, c.text);
     if let Some(act) = open {
         let tw = ui.p.measure(&t.title, 14.5, 600).max(ui.p.measure(artist, 12.5, 400));
         let hit = rect(top.x - 4.0, top.y, (tw + 8.0).min(top.w + 4.0), top.h);
@@ -322,8 +323,8 @@ fn media(ui: &mut Ui, r: Rect) {
             ends.reverse();
         }
         let mut row = rect(a.x, a.y + 3.0, a.w, 14.0);
-        ui.text(&ends[0], row.cut_left(w), 11.5, 400, c.dim);
-        ui.right(&ends[1], row.cut_right(w), 11.5, 400, c.dim);
+        ui.text(&ends[0], row.cut_left(w), 11.5, 400, c.text);
+        ui.right(&ends[1], row.cut_right(w), 11.5, 400, c.text);
         let line = row;
         let bar = rect(line.x, line.cy() - 2.0, line.w, 4.0);
         let v = (now / t.duration) as f32;
