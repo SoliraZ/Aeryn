@@ -176,27 +176,25 @@ impl Badge {
     /// Where it goes on an icon: over the upper right corner and a little beyond, large enough to read a number, small
     /// enough to leave the icon recognisable.
     pub fn place(&self, icon: Rect) -> Rect {
-        let n = (icon.w * 0.62).round();
+        // Never so small that the number cannot be read.
+        let n = (icon.w * 0.62).round().max(14.0);
         let (w, h) = match self {
             Badge::Number(t) if t.is_empty() => (n * 0.65, n * 0.65),
             Badge::Number(t) => (n * [1.0, 1.0, 1.25, 1.6][t.len().min(3)], n),
             Badge::Picture(_) => (n, n),
         };
-        rect((icon.right() + icon.w * 0.2 - w).round(), (icon.y - icon.w * 0.16).round(), w.round(), h.round())
+        rect((icon.right() + (icon.w * 0.2).max(5.0) - w).round(), (icon.y - (icon.w * 0.16).max(5.0)).round(), w.round(), h.round())
     }
-    pub fn draw(&self, p: &Painter, r: Rect) {
+    pub fn draw(&self, p: &Painter, c: &Palette, r: Rect) {
         match self {
             Badge::Picture(b) => p.image_fit(b, r, 1.0),
             Badge::Number(t) => {
-                p.fill(r, r.h / 2.0, BADGE);
-                p.text(t, r, Ui::style(r.h * 0.68, 700, Color::WHITE, Align::Center));
+                p.fill(r, r.h / 2.0, c.chosen);
+                p.text(t, r, Ui::style(r.h * 0.72, 700, c.on_chosen, Align::Center));
             }
         }
     }
 }
-/// The red that programs use for theirs, dark enough for white letters.
-const BADGE: Color = smooth_core::color::rgb(0xd92d3a);
-
 #[derive(Clone)]
 pub enum Drawn {
     Icon(Rc<Bitmap>, f32),
