@@ -11,15 +11,19 @@ use smooth_core::date::{countdown, minutes, Date};
 use smooth_core::feeds::Sky;
 use smooth_core::i18n::{comma, pair, plural, span, tr};
 use smooth_core::stash::StashKind;
+use smooth_core::tokens::BAR_HEIGHT;
 use smooth_core::usage::{seats, Plan, Window};
 use smooth_core::{rect, Rect};
 use smooth_platform::media::Cmd;
 use smooth_platform::stats::{Disk, Gpu};
 use smooth_platform::tray::Pace;
 
-pub const H: f32 = 40.0;
+/// How high the pill is while it has something to tell. At rest it is as high as the other islands.
 pub const PILL_H: f32 = 46.0;
 pub const SLOT: f32 = 42.0;
+/// How far a dot or line below an icon reaches from the edge of the island, and how thick it is.
+const DOT_OFF: f32 = 2.0;
+const DOT: f32 = 3.0;
 /// The sprite of the mark, among those of the apps, and the picture for it among the chosen ones.
 pub const START: &str = "start:";
 pub const BIN: &str = "shell:RecycleBinFolder";
@@ -46,9 +50,9 @@ impl<'a, 'p> Flow<'_, 'a, 'p> {
     fn new<'u>(ui: Option<&'u mut Ui<'a, 'p>>, sh: &'u Shared, st: &State, ctx: Ctx, i: Island) -> Flow<'u, 'a, 'p> {
         let down = st.cfg.bar.edge.upright() && (i != Island::Pill || !st.pill_lies(ctx.monitor));
         let h = match i {
-            Island::Pill if down => PILL_H,
+            Island::Pill if down => BAR_HEIGHT,
             Island::Pill => pill_height(st, ctx.monitor),
-            _ => H,
+            _ => BAR_HEIGHT,
         };
         Flow { ui, sh, c: st.palette(ctx.monitor), x: 0.0, h, down }
     }
@@ -114,18 +118,19 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, i: Island) -> (f32, f32) {
 }
 /// How much of an upright bar the pill keeps, whatever it says and however large it is for that.
 pub fn pill_slot(st: &State, sh: &Shared) -> f32 {
-    let mut f = Flow { ui: None, sh, c: st.pal, x: 0.0, h: PILL_H, down: true };
+    let mut f = Flow { ui: None, sh, c: st.pal, x: 0.0, h: BAR_HEIGHT, down: true };
     brief(&mut f, st, st.pill_rest());
     f.x.ceil()
 }
 /// How wide the pill is when it lies, also while it does not.
 pub fn pill_width(st: &State, sh: &Shared, ctx: Ctx) -> f32 {
-    let mut f = Flow { ui: None, sh, c: st.pal, x: 0.0, h: PILL_H, down: false };
+    let mut f = Flow { ui: None, sh, c: st.pal, x: 0.0, h: pill_height(st, ctx.monitor), down: false };
     pill(&mut f, st, ctx);
     f.x.ceil()
 }
 pub fn pill_height(st: &State, monitor: isize) -> f32 {
     match st.pill(monitor) {
+        Pill::Idle => BAR_HEIGHT,
         Pill::Toast => 62.0,
         _ => PILL_H,
     }
@@ -628,7 +633,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
         Island::Apps => return apps(f, st, ctx),
         Island::Tray => return tray(f, st, ctx),
         Island::Desktops => return desks(f, st),
-        Island::ShowDesktop => return f.add(H, |ui, r| ui.p.icon(g::SCREEN, r, 18.0, c.text)),
+        Island::ShowDesktop => return f.add(BAR_HEIGHT, |ui, r| ui.p.icon(g::SCREEN, r, 18.0, c.text)),
         Island::Status => {
             f.gap(6.0);
             let chunk = |f: &mut Flow, label: &str, detail: String, tip: Option<String>, act: Act, draw: &mut dyn FnMut(&mut Flow)| {
@@ -973,19 +978,20 @@ pub fn level_color(c: &Palette, level: u8) -> Color {
     }
 }
 
-/// Where the icon of an app goes.
+/// Where the icon of an app goes: in the middle, unless it is so large that it has to make way for the dot below it.
 fn place(r: Rect, icon: f32, edge: Edge) -> Rect {
-    let (x, y) = edge.inward(1.0);
+    let across = edge.turn((r.w, r.h)).1;
+    let (x, y) = edge.inward((icon / 2.0 + DOT_OFF + DOT - across / 2.0).max(0.0));
     rect(r.cx() - icon / 2.0 + x, r.cy() - icon / 2.0 + y, icon, icon)
 }
 /// The place of a mark that begins there along the bar. Icons grow away from the edge of the screen, so it is on the side
 /// of the edge.
 fn mark(r: Rect, edge: Edge, from: f32, len: f32) -> Rect {
     match edge {
-        Edge::Bottom => rect(from, r.bottom() - 6.0, len, 3.4),
-        Edge::Top => rect(from, r.y + 2.6, len, 3.4),
-        Edge::Left => rect(r.x + 2.6, from, 3.4, len),
-        Edge::Right => rect(r.right() - 6.0, from, 3.4, len),
+        Edge::Bottom => rect(from, r.bottom() - DOT_OFF - DOT, len, DOT),
+        Edge::Top => rect(from, r.y + DOT_OFF, len, DOT),
+        Edge::Left => rect(r.x + DOT_OFF, from, DOT, len),
+        Edge::Right => rect(r.right() - DOT_OFF - DOT, from, DOT, len),
     }
 }
 
@@ -1233,7 +1239,7 @@ fn says(f: &mut Flow, st: &State, ctx: Ctx, what: Pill, wide: f32) {
     match what {
         Pill::Idle => match (st.cfg.pill.at_rest, &st.weather) {
             // As round as it gets.
-            (AtRest::Dot, _) => f.add(PILL_H, |ui, r| ui.p.circle(r.cx(), r.cy(), 3.5, c.accent)),
+            (AtRest::Dot, _) => f.add(f.h, |ui, r| ui.p.circle(r.cx(), r.cy(), 3.5, c.accent)),
             (AtRest::Weather, Some(w)) => {
                 f.gap(16.0);
                 f.text(sky_glyph(w.sky, w.day), 16.0, 400, c.text);
@@ -1504,12 +1510,12 @@ fn says(f: &mut Flow, st: &State, ctx: Ctx, what: Pill, wide: f32) {
 fn brief(f: &mut Flow, st: &State, what: Pill) {
     let c = f.c;
     let level = |f: &mut Flow, glyph: char, v: f32| {
-        f.add(PILL_H, |ui, r| {
-            ui.p.ring(r.cx(), r.cy(), 16.0, 2.6, v, c.accent, c.track);
+        f.add(BAR_HEIGHT, |ui, r| {
+            ui.p.ring(r.cx(), r.cy(), 14.0, 2.6, v, c.accent, c.track);
             ui.p.icon(glyph, r, 15.0, c.text);
         })
     };
-    let sign = |f: &mut Flow, glyph: char| f.add(PILL_H, |ui, r| ui.p.icon(glyph, r, 17.0, c.dim));
+    let sign = |f: &mut Flow, glyph: char| f.add(BAR_HEIGHT, |ui, r| ui.p.icon(glyph, r, 17.0, c.dim));
     match what {
         Pill::Idle => match (st.cfg.pill.at_rest, &st.weather) {
             (AtRest::Weather, Some(w)) => {
@@ -1526,7 +1532,7 @@ fn brief(f: &mut Flow, st: &State, what: Pill) {
                 f.text(&st.day_number(day), 17.0, 600, c.text);
                 f.gap(9.0);
             }
-            _ => f.add(PILL_H, |ui, r| ui.p.circle(r.cx(), r.cy(), 3.5, c.accent)),
+            _ => f.add(BAR_HEIGHT, |ui, r| ui.p.circle(r.cx(), r.cy(), 3.5, c.accent)),
         },
         Pill::Agents => {
             let list = st.busy_agents();
@@ -1596,13 +1602,13 @@ fn brief(f: &mut Flow, st: &State, what: Pill) {
         }
         Pill::Toast => {
             let Some(t) = &st.toast else { return };
-            f.add(PILL_H, |ui, r| super::note::face(ui, t, r));
+            f.add(BAR_HEIGHT, |ui, r| super::note::face(ui, t, r));
         }
         Pill::Volume => level(f, volume_glyph(st), st.louder.as_ref().map_or(if st.sound.muted { 0.0 } else { st.sound.volume }, |l| l.1)),
         Pill::Light => level(f, g::SUN, st.light.map_or(0.0, |l| l.0)),
         Pill::Keyboard => {
             let l = st.keyboard.layout().map_or("", |l| &l.short);
-            f.add(PILL_H, |ui, r| ui.center(l, r, 14.0, 600, c.text));
+            f.add(BAR_HEIGHT, |ui, r| ui.center(l, r, 14.0, 600, c.text));
         }
         Pill::Hint => sign(f, st.hint.as_ref().map_or(g::BELL, |h| h.glyph)),
         Pill::Shot => sign(f, g::CAMERA),
@@ -1705,6 +1711,15 @@ mod tests {
         use super::*;
         let st = State::new(Default::default(), plain());
         assert!(matches!(whole(&st, Island::ShowDesktop, 0), Some((_, Act::ShowDesktop))));
+    }
+
+    #[test]
+    fn the_pill_at_rest_is_as_high_as_the_bar() {
+        use super::*;
+        let mut st = State::new(Default::default(), plain());
+        assert_eq!(pill_height(&st, 0), BAR_HEIGHT);
+        st.volume_until = Some(std::time::Instant::now() + std::time::Duration::from_secs(60));
+        assert_eq!(pill_height(&st, 0), PILL_H);
     }
 
     #[test]
@@ -1851,7 +1866,7 @@ mod tests {
             st.keys = None;
             for i in Island::ALL.iter().copied() {
                 let (w, h) = size(&st, &sh, ctx, i);
-                assert_eq!(w, if i == Island::Pill { PILL_H } else { H }, "{i:?}");
+                assert_eq!(w, BAR_HEIGHT, "{i:?}");
                 assert!(h > 0.0 || i == Island::Tray, "{i:?}");
             }
             assert_eq!(size(&st, &sh, ctx, Island::Pill).1, pill_slot(&st, &sh));
@@ -1867,10 +1882,10 @@ mod tests {
     fn a_magnified_icon_leaves_its_dot_free() {
         use super::*;
         use smooth_core::config::Bar;
-        for size in [Bar::ICON_SIZE_MIN, 26.0, Bar::ICON_SIZE_MAX] {
+        for size in [Bar::ICON_SIZE_MIN, 18.0, 26.0, Bar::ICON_SIZE_MAX] {
             let big = size * Bar::GROWTH_MAX;
             for edge in Edge::ALL.iter().copied() {
-                let on = edge.turn((SLOT, PILL_H));
+                let on = edge.turn((SLOT, BAR_HEIGHT));
                 let slot = rect(0.0, 0.0, on.0, on.1);
                 let (icon, dot) = (place(slot, size, edge), mark(slot, edge, 10.0, 16.0));
                 let (icon, dot) = (edge.seat(on, icon), edge.seat(on, dot));

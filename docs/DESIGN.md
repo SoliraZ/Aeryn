@@ -29,7 +29,8 @@ shell    state, views, input, and the loop that ties them together
 
 `shapes/tokens.rs` holds the colours, corner radii, spaces, sizes and texts of a theme, the typeface and the height of the bar. Another
 design is another value of `Theme`. `Palette` takes from it what does not depend on the wallpaper; the views still have measures of their
-own and move over one redesign at a time, and so does the bar, which is not yet as high as `BAR_HEIGHT`.
+own and move over one redesign at a time. The bar and its islands are `BAR_HEIGHT` high, and so is the pill at rest; a pill with more to
+tell is taller and grows away from the edge of the screen.
 
 ## Colours from the wallpaper
 
