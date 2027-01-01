@@ -157,8 +157,8 @@ fn second(rgba: &[u8], first: f32, panel: &[f32]) -> Option<f32> {
             stands_out.then(|| (share * far.min(120.0), far, hue))
         })
         .collect();
-    // Two that are about equal would change places from one screen to the next, whose shape cuts the picture in another
-    // way. The one farther from the first is taken then.
+    // The shape of a screen cuts the picture in its own way, and two that are about equal would change places often.
+    // Of those the one farther from the first is taken, which moves that point to where one is clearly ahead.
     let best = found.iter().map(|f| f.0).fold(0.0, f32::max);
     found.into_iter().filter(|f| f.0 >= best * 0.75).max_by(|a, b| a.1.total_cmp(&b.1)).map(|f| f.2)
 }
@@ -219,8 +219,17 @@ impl Wall {
         });
         let mut wall = Wall { zones, hue, lit: hue };
         let panel = if wall.one_hue() { [hue; 3] } else { zones };
-        wall.lit = second(rgba, hue, &panel).unwrap_or(hue);
+        // Where the panel shows nothing like the first hue, that one stands out from it already.
+        if !wall.stands_apart() {
+            wall.lit = second(rgba, hue, &panel).unwrap_or(hue);
+        }
         Some(wall)
+    }
+    /// A panel of several hues of which most are far from that of the whole picture.
+    fn stands_apart(&self) -> bool {
+        let mut far = self.zones.map(|z| apart(z, self.hue).abs());
+        far.sort_by(f32::total_cmp);
+        !self.one_hue() && far[1] >= 35.0
     }
     /// The three are so close that the panel has one hue, that of the whole.
     fn one_hue(&self) -> bool {
@@ -904,6 +913,26 @@ mod tests {
         for (green, orange) in [(18, 22), (22, 18)] {
             assert_eq!(lit(&[(PURPLE, 60), (0x20a060, green), (ORANGE, orange)]).0, 150.0);
         }
+    }
+
+    #[test]
+    fn a_first_colour_that_the_panel_does_not_show_stays_lit() {
+        const SIDE: usize = 100;
+        // Each part the panel takes its hues from has a colour of its own, and the orange covers most of what is between.
+        let colour = |x: usize, y: usize| match (x, y) {
+            (0..40, 0..40) => PURPLE,
+            (30..70, 30..70) => 0x1a3a8a,
+            (60.., 60..) => 0x8a1a2a,
+            (70.., ..30) => 0x20a060,
+            _ => ORANGE,
+        };
+        let pixels: Vec<u8> = (0..SIDE * SIDE).map(|i| colour(i % SIDE, i / SIDE)).flat_map(|c| [(c >> 16) as u8, (c >> 8) as u8, c as u8, 255]).collect();
+        let wall = Wall::of(&pixels, SIDE).unwrap();
+        assert_eq!(wall.hue.round(), 26.0);
+        assert!(!wall.one_hue() && wall.zones.iter().all(|&z| apart(z, wall.hue).abs() >= 30.0), "{:?}", wall.zones);
+        assert_eq!(wall.lit, wall.hue);
+        // There is a second colour to take, were the first one of the panel.
+        assert_eq!(second(&pixels, wall.hue, &wall.zones).map(f32::round), Some(150.0));
     }
 
     #[test]
