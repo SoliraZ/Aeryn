@@ -16,7 +16,7 @@ This is the map: what the parts are, which rules hold them together, and the rea
 
 ```
 motion   springs; no dependencies            ┐
-shapes   colours, palettes, rectangles       ├ MIT or Apache-2.0, usable on their own
+shapes   colours, tokens, rectangles         ├ MIT or Apache-2.0, usable on their own
 compose  glass, text, small moving parts     ┘
 core     settings, dates, search, parsers, which button belongs to which window
 platform windows, keys, sound, media, network, notifications, taskbar, tray
@@ -24,6 +24,12 @@ shell    state, views, input, and the loop that ties them together
 ```
 
 `compose` knows nothing about the shell, `platform` draws nothing, and `core` has no Windows in it.
+
+## Design tokens
+
+`shapes/tokens.rs` holds the colours, corner radii, spaces, sizes and texts of a theme, the typeface and the height of the bar. Another
+design is another value of `Theme`. `Palette` takes from it what does not depend on the wallpaper; the views still have measures of their
+own and move over one redesign at a time, and so does the bar, which is not yet as high as `BAR_HEIGHT`.
 
 ## One screen
 
