@@ -140,7 +140,7 @@ pub fn draw(ui: &mut Ui) {
     if let Some(r) = st.update.newer() {
         let b = head.cut_right(36.0).center(30.0, 30.0);
         ui.chosen(b, 15.0, 0.18);
-        ui.p.icon(g::DOWNLOAD, b, 14.0, c.accent);
+        ui.p.icon(g::DOWNLOAD, b, 14.0, c.text);
         ui.spot(b, &tr("Update to {}").replace("{}", &r.version.to_string()), 15.0, Act::Open(What::Update));
         head.cut_right(8.0);
     }
