@@ -1403,7 +1403,8 @@ fn accent(l: &mut List) {
             _ => "",
         };
         let own = st.look.accent.filter(|_| *hex == "windows").map(|c| smooth_core::color::readable(smooth_core::color::rgb(c)));
-        let col = own.or(smooth_core::color::Color::parse(hex)).unwrap_or(st.accent);
+        let automatic = || smooth_core::color::Palette::new(c.dark, st.wall(l.ui.ctx.monitor), None, st.cfg.look.tint).accent;
+        let col = own.or(smooth_core::color::Color::parse(hex)).unwrap_or_else(automatic);
         l.ui.p.circle(r.cx(), r.cy(), 10.0, col);
         if *hex == "#ffffff" {
             // It would be lost on light glass.

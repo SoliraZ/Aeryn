@@ -1,7 +1,7 @@
 //! Work done away from the interface: files, network, pictures. Each job sends its result back.
 use crate::ask::{self, Audience, Outcome, Who};
 use smooth_core::agents::{Agent, Maker};
-use smooth_core::color::Color;
+use smooth_core::color::{Color, Wall};
 use smooth_core::config::{Ai, Config, Tool};
 use smooth_core::date::{self, Date};
 use smooth_core::feeds::{self, Town, Weather};
@@ -121,7 +121,7 @@ pub enum Msg {
     /// The agents of a program, if they could be read, and the files that tell about them where they are not always the same.
     Agents(Maker, Option<Vec<Agent>>, Vec<PathBuf>),
     /// The desktop picture of every screen, the accent colour of the main one, and blurred pictures for the glass.
-    Wallpaper(Vec<(isize, Pixels)>, Option<Color>, Vec<(isize, Pixels)>),
+    Wallpaper(Vec<(isize, Pixels)>, Vec<(isize, Option<Wall>)>, Vec<(isize, Pixels)>),
     /// The wallpaper may have changed.
     DesktopChanged,
     Wallpapers(Vec<String>),
@@ -786,14 +786,12 @@ pub fn wallpaper(link: &Link, screens: Vec<(isize, i32, i32, i32, i32)>, blur: b
     let link = link.clone();
     let turn = LOOK.fetch_add(1, SeqCst) + 1;
     thread("wallpaper", move || {
-        let (mut small, mut accent, mut blurred) = (vec![], None, vec![]);
+        let (mut small, mut hues, mut blurred) = (vec![], vec![], vec![]);
         for (id, x, y, w, h) in screens {
             let now = os::wallpaper::current(x + w / 2, y + h / 2);
             let k = SMALL / w.max(h).max(1) as f32;
             let p = os::wallpaper::pixels(&now, ((w as f32 * k) as u32).max(1), ((h as f32 * k) as u32).max(1));
-            if small.is_empty() {
-                accent = smooth_core::color::accent(&p.rgba());
-            }
+            hues.push((id, Wall::of(&p.rgba(), p.w as usize)));
             small.push((id, p));
             if blur {
                 let mut p = os::wallpaper::pixels(&now, (w / 8).max(1) as u32, (h / 8).max(1) as u32);
@@ -803,7 +801,7 @@ pub fn wallpaper(link: &Link, screens: Vec<(isize, i32, i32, i32, i32)>, blur: b
         }
         // Drop the result if a newer check has started.
         if LOOK.load(SeqCst) == turn {
-            link.send(Msg::Wallpaper(small, accent, blurred));
+            link.send(Msg::Wallpaper(small, hues, blurred));
         }
     });
 }

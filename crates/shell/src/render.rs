@@ -8,8 +8,8 @@ use smooth_compose::painter::Shared;
 use smooth_compose::{Bitmap, Gfx, Painter};
 use smooth_core::agents::{Agent, Maker, Phase};
 use smooth_core::bluetooth::DeviceKind;
-use smooth_core::color::{rgb, Color, Contrast};
-use smooth_core::config::{Agents, AppsAs, AtRest, Backing, Config, Edge, Engine, Island, Layout, Several, Showing, StartButton, StartSize};
+use smooth_core::color::{rgb, Color, Contrast, Palette};
+use smooth_core::config::{Agents, AppsAs, AtRest, Backing, Config, Edge, Engine, Glass, Island, Layout, Several, Showing, StartButton, StartSize};
 use smooth_core::date::{minutes, Date};
 use smooth_core::edit::TextBox;
 use smooth_core::feeds::{Day, Hour, Sky, Town, Weather};
@@ -67,7 +67,7 @@ pub fn run(args: &[String]) -> Result<()> {
                 if has("light") { [0xfffaef, 0x3d3d3d, 0x903909, 0xfff5e3, 0x1c5e75] } else { [0x000000, 0xffffff, 0xd6b4fd, 0x2b2b2b, 0x8080ff] }.map(rgb);
             st.contrast = Some(Contrast { window, text, highlight, highlight_text, link });
         }
-        st.colour(st.pal.dark, st.accent);
+        st.colour(st.pal.dark, st.picked);
         if !st.cfg.status.names_keyboard(&[1, 2]) {
             st.keyboard = Default::default();
         }
@@ -754,7 +754,7 @@ fn layers(gfx: &Rc<Gfx>, demo: impl Fn() -> State, mut icons: std::collections::
             all.insert(key, view);
         }
         let p = &st.pal;
-        all.insert("palette".into(), serde_json::json!({ "accent": hex(p.accent), "text": hex(p.text), "dim": hex(p.dim), "rim": hex(p.rim.0), "top": hex(p.tint.0), "bottom": hex(p.tint.1) }));
+        all.insert("palette".into(), serde_json::json!({ "accent": hex(p.accent), "text": hex(p.text), "dim": hex(p.dim), "rim": hex(p.rim.0), "top": hex(p.tint[0]), "bottom": hex(p.tint[2]) }));
     }
     let _ = std::fs::write(dir.join("layers.json"), serde_json::Value::Object(all).to_string());
     Ok(())
@@ -780,14 +780,23 @@ fn agent(title: &str, phase: Phase) -> Agent {
     Agent { id: title.into(), title: title.into(), project: "Notes".into(), run: String::new(), phase, by: Maker::T3, within: vec![] }
 }
 
-fn glass(p: &mut Painter, st: &State, r: Rect, radius: f32) {
-    let shadow = if st.pal.edge.is_some() { 0.0 } else { st.cfg.look.shadows / 100.0 } * if st.pal.dark { 0.018 } else { 0.007 };
+fn glass(p: &mut Painter, st: &State, r: Rect, radius: f32, what: &What) {
+    let shadow = if st.pal.edge.is_some() { 0.0 } else { st.cfg.look.shadows / 100.0 } * if st.pal.dark { 0.0135 } else { 0.007 };
     for i in (1..=14).rev().filter(|_| shadow > 0.0) {
         let g = i as f32 * 1.6;
         p.fill(rect(r.x - g, r.y - g + 5.0, r.w + 2.0 * g, r.h + 2.0 * g), radius + g, Color::BLACK.alpha(shadow));
     }
-    p.fill_gradient(r, radius, &[(0.0, st.pal.tint.0), (1.0, st.pal.tint.1)], false);
+    pane(p, st, r, radius, if matches!(what, What::Island(_)) { st.pal.for_island() } else { st.pal });
     p.stroke(r, radius, if st.pal.edge.is_some() { 2.0 } else { 1.0 }, st.pal.rim.0);
+}
+
+/// The tint of a piece of glass, on a plain colour where the background is set to be one.
+fn pane(p: &mut Painter, st: &State, r: Rect, radius: f32, pal: Palette) {
+    if st.cfg.look.glass == Glass::Solid {
+        p.fill(r, radius, pal.solid);
+    }
+    let stops: [(f32, Color); 3] = std::array::from_fn(|i| (i as f32 / 2.0, pal.tint[i]));
+    p.fill_slant(r, radius, &stops);
 }
 
 /// One view the way the compositor would show it.
@@ -897,7 +906,7 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], open: Option<&What>, screen: 
                 let whole = st.cfg.bar.backing == Backing::Always;
                 if whole {
                     let r = edge.place((w, h), Seat { at: -4.0, len: edge.turn((w, h)).0 + 8.0, off: -4.0, deep: layout::strip(st) + 4.0 });
-                    p.fill_gradient(r, 0.0, &[(0.0, st.pal.tint.0), (1.0, st.pal.tint.1)], false);
+                    pane(p, st, r, 0.0, st.pal.for_island());
                     p.stroke(r, 0.0, 1.0, st.pal.rim.0);
                 }
                 // The picture only shows the part of the screen at that edge.
@@ -910,27 +919,27 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], open: Option<&What>, screen: 
                 for (i, r) in &all {
                     let (r, what) = (r.offset(cut.0 + sunk.0, cut.1 + sunk.1), What::Island(*i));
                     if !whole || edge.turn((r.w, r.h)).1 > views::bar::PILL_H {
-                        glass(p, st, r, views::radius(st, &what, (r.w, r.h)));
+                        glass(p, st, r, views::radius(st, &what, (r.w, r.h)), &what);
                     }
                     view(p, st, ctx, &what, r, 0.0);
                 }
                 if let Some((r, what)) = &beside {
                     let r = r.offset(cut.0, cut.1);
-                    glass(p, st, r, views::radius(st, what, (r.w, r.h)));
+                    glass(p, st, r, views::radius(st, what, (r.w, r.h)), what);
                     view(p, st, ctx, what, r, scroll);
                 }
             }
             Some(x) => {
                 let r = rect(40.0, 40.0, w - 80.0, h - 80.0);
-                glass(p, st, r, views::radius(st, x, (r.w, r.h)));
+                glass(p, st, r, views::radius(st, x, (r.w, r.h)), x);
                 view(p, st, ctx, x, r, scroll);
                 if let Some(f) = st.start_folder().filter(|_| *x == What::Start) {
                     let sheet = What::StartFolder(f.id);
                     let (w, h) = views::start::folder_size(st, ctx);
                     let folder = r.center(w, h);
                     let radius = views::radius(st, &sheet, (w, h));
-                    p.fill(folder, radius, st.pal.tint.0.alpha(1.0));
-                    glass(p, st, folder, radius);
+                    p.fill(folder, radius, st.pal.tint[0].alpha(1.0));
+                    glass(p, st, folder, radius, &sheet);
                     view(p, st, ctx, &sheet, folder, scroll);
                 }
             }
@@ -958,24 +967,22 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
         Some(f) => os::image::load(f, if accent.is_some() { 4096 } else { 480 }).ok(),
         None => None,
     };
-    if let (None, Some(a)) = (&picture, accent) {
-        st.accent = a;
+    if accent.is_some() && picture.is_none() {
         st.cfg.bar.put(Island::Wallpaper, None);
+    }
+    // The hues are read from the picture the way it fills a screen.
+    if let Some(f) = wall.filter(|_| picture.is_some()) {
+        let p = os::wallpaper::pixels(&os::wallpaper::Picture::File(f.into()), 480, 270);
+        st.hues = vec![(1, smooth_core::color::Wall::of(&p.rgba(), 480))];
     }
     if let Some(mut p) = picture {
         match accent {
-            Some(a) => {
-                st.accent = a;
-                st.cfg.bar.put(Island::Wallpaper, None);
-            }
-            None => {
-                st.accent = smooth_core::color::accent(&p.rgba()).unwrap_or(st.accent);
-                p.blur(9);
-            }
+            Some(_) => st.cfg.bar.put(Island::Wallpaper, None),
+            None => p.blur(9),
         }
         st.desktops.insert(1, Bitmap::new(p.w, p.h, p.bgra));
     }
-    st.colour(dark, st.accent);
+    st.colour(dark, accent);
     let app = |id: &str, name: &str, t: &str| os::apps::App { id: id.into(), name: name.into(), target: t.into(), ..Default::default() };
     st.apps = vec![
         app("Microsoft.Windows.Explorer", "Explorer", ""),

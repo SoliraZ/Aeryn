@@ -258,12 +258,7 @@ impl Glass {
             self.backdrop.StartAnimation(h!("Offset"), &expr(h!("Vector3(g.px - g.w * g.ax, g.py - g.h * g.ay, 0)"))?)?;
             self.backdrop.StartAnimation(h!("Size"), &expr(h!("Vector2(g.w, g.h)"))?)?;
         }
-        let tint = c.CreateLinearGradientBrush()?;
-        tint.SetStartPoint(Vector2 { X: 0.0, Y: 0.0 })?;
-        tint.SetEndPoint(Vector2 { X: 0.0, Y: 1.0 })?;
-        tint.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(0.0, ui_color(p.tint.0))?)?;
-        tint.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(1.0, ui_color(p.tint.1))?)?;
-        self.tint.SetBrush(&tint)?;
+        self.colour(p)?;
 
         let rim = c.CreateLinearGradientBrush()?;
         rim.SetStartPoint(Vector2 { X: 0.0, Y: 0.0 })?;
@@ -279,6 +274,18 @@ impl Glass {
         let (r, (dx, dy)) = (s.shadow_reach, s.shadow_drop);
         self.shadow.StartAnimation(h!("Offset"), &expr(&HSTRING::from(format!("Vector3(g.px - g.w * g.ax - {}, g.py - g.h * g.ay - {}, 0)", r - dx, r - dy)))?)?;
         self.shadow.StartAnimation(h!("Size"), &expr(&HSTRING::from(format!("Vector2(g.w + {}, g.h + {})", r * 2.0, r * 2.0)))?)
+    }
+
+    /// The tint alone, at 165 degrees.
+    pub fn colour(&self, p: &Palette) -> Result<()> {
+        let c = &self.gfx.compositor;
+        let tint = c.CreateLinearGradientBrush()?;
+        tint.SetStartPoint(Vector2 { X: 0.37, Y: 0.0 })?;
+        tint.SetEndPoint(Vector2 { X: 0.63, Y: 1.0 })?;
+        for (at, colour) in p.tint.into_iter().enumerate() {
+            tint.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(at as f32 / 2.0, ui_color(colour))?)?;
+        }
+        self.tint.SetBrush(&tint)
     }
 
     pub fn resize_overlay(&self, w: f32, h: f32) -> Result<()> {

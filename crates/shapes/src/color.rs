@@ -130,6 +130,107 @@ pub fn readable(mut out: Color) -> Color {
     out
 }
 
+/// The hues of a wallpaper that has colour.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Wall {
+    /// Top left, middle, bottom right.
+    pub zones: [f32; 3],
+    /// The one that covers the most of the whole picture.
+    pub hue: f32,
+}
+
+impl Wall {
+    pub const fn plain(hue: f32) -> Wall {
+        Wall { zones: [hue; 3], hue }
+    }
+    /// `None` for a picture without any colour. A part of it without colour takes the hue of the whole.
+    pub fn of(rgba: &[u8], width: usize) -> Option<Wall> {
+        let hue = accent(rgba)?.hsl().0;
+        let height = rgba.len() / 4 / width.max(1);
+        let zones = [0.0f32, 0.3, 0.6].map(|from| {
+            let span = |n: usize| (n as f32 * from) as usize..(n as f32 * (from + 0.4)) as usize;
+            let part: Vec<u8> = span(height).flat_map(|y| &rgba[y * width * 4..][span(width).start * 4..span(width).end * 4]).copied().collect();
+            accent(&part).map_or(hue, |c| c.hsl().0)
+        });
+        Some(Wall { zones, hue })
+    }
+    /// The three are so close that the panel has one hue, that of the whole.
+    fn one_hue(&self) -> bool {
+        let [a, b, c] = self.zones;
+        [(a, b), (b, c), (a, c)].iter().all(|&(a, b)| apart(a, b).abs() <= 30.0)
+    }
+}
+
+/// From one hue to another the short way round, -180 to 180.
+fn apart(from: f32, to: f32) -> f32 {
+    (to - from + 180.0).rem_euclid(360.0) - 180.0
+}
+
+/// `ink` or a surface with transparency, as it looks on `below`.
+fn over(ink: Color, below: Color) -> Color {
+    below.mix(ink.alpha(1.0), ink.a)
+}
+/// The least contrast of `ink` with any of the colours below it.
+fn least(ink: Color, below: &[Color]) -> f32 {
+    below.iter().map(|&b| ink.contrast(b)).fold(f32::MAX, f32::min)
+}
+/// The lightness walked from `l` by `step` until `ink` is readable on all of `below`.
+fn shade(h: f32, s: f32, mut l: f32, step: f32, want: f32, below: &[Color]) -> Color {
+    while least(Color::from_hsl(h, s, l), below) < want && (0.0..=1.0).contains(&(l + step)) {
+        l += step;
+    }
+    Color::from_hsl(h, s, l)
+}
+
+/// `ink` moved towards `end` until it is readable on all of `below`.
+fn until(mut ink: Color, end: Color, want: f32, below: &[Color]) -> Color {
+    for _ in 0..40 {
+        if least(ink, below) >= want {
+            break;
+        }
+        ink = ink.mix(end, 0.06);
+    }
+    ink
+}
+
+/// The accent of one hue and what is written on it. `marks`: what signs in that colour lie on.
+fn accent_of(dark: bool, hue: f32, marks: &[Color]) -> (Color, Color) {
+    // Darkening an orange or a yellow of the light look without changing its hue turns it brown.
+    let h = if !dark && hue > 21.0 && hue < 65.0 { 21.0 } else { hue };
+    let mut on = Color::from_hsl(h, 0.83, 0.07);
+    if dark {
+        let mut l = 0.66;
+        while Color::from_hsl(h, 1.0, l).contrast(on) < 9.5 && l < 0.9 {
+            l += 0.01;
+        }
+        return (Color::from_hsl(h, 1.0, l), on);
+    }
+    let mut l = 0.62;
+    while least(Color::from_hsl(h, 0.9, l), marks) < 3.0 && l > 0.2 {
+        l -= 0.005;
+    }
+    // Lighter again for the sake of the ink, as far as the signs allow.
+    while on.contrast(Color::from_hsl(h, 0.9, l)) < 4.6 && least(Color::from_hsl(h, 0.9, l + 0.005), marks) >= 3.0 {
+        l += 0.005;
+    }
+    let accent = Color::from_hsl(h, 0.9, l);
+    // Then the ink gives way, not the accent.
+    let mut dim = 0.07;
+    while on.contrast(accent) < 4.5 && dim > 0.0 {
+        dim -= 0.005;
+        on = Color::from_hsl(h, 0.83, dim);
+    }
+    if on.contrast(accent) < 4.5 {
+        on = Color::WHITE;
+    }
+    (accent, on)
+}
+
+/// How much of the glass is colour, for the setting of the tint. The rest lets through what is behind.
+pub fn body(strength: f32) -> f32 {
+    1.0 - (1.0 - strength.clamp(0.3, 0.95)) * 0.2
+}
+
 /// The colours of a contrast theme of Windows.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Contrast {
@@ -149,16 +250,24 @@ pub struct Palette {
     pub card: Color,
     /// Buttons and the empty part of sliders, rings and switches.
     pub track: Color,
-    /// What fields and pickers sit in, and what lies on top there: the chosen item.
+    /// What fields and pickers sit in.
     pub well: Color,
     pub raised: Color,
     /// Under the pointer.
     pub glow: Color,
     pub line: Color,
+    /// On, or a measure. For fills and signs.
     pub accent: Color,
     pub on_accent: Color,
-    /// Glass tint, top and bottom.
-    pub tint: (Color, Color),
+    /// The accent where it can be read as small words, the colour of the text where not.
+    pub accent_text: Color,
+    /// The chosen value and the main action.
+    pub chosen: Color,
+    pub on_chosen: Color,
+    /// Glass tint of a panel, from its start to its end at 165 degrees.
+    pub tint: [Color; 3],
+    /// The same for an island of the bar, which has one colour.
+    pub island: Color,
     /// The opaque fallback when Windows' transparency effects are off.
     pub solid: Color,
     /// The border of the glass, top and bottom.
@@ -171,66 +280,113 @@ pub struct Palette {
 }
 
 impl Palette {
-    pub fn new(dark: bool, accent: Color, strength: f32) -> Self {
-        // What does not follow the wallpaper comes from the design.
-        let look = if dark { AILUNE.dark } else { AILUNE.light };
-        let (h, _, _) = accent.hsl();
-        let strength = strength.clamp(0.3, 0.95);
-        let on_accent = if accent.contrast(rgb(0x101014)) >= accent.contrast(Color::WHITE) { rgb(0x101014) } else { Color::WHITE };
-        if dark {
-            let base = Color::from_hsl(h, 0.16, 0.075);
-            let deep = Color::from_hsl(h, 0.20, 0.055);
-            Self {
-                dark,
-                text: look.text,
-                dim: Color::WHITE.alpha(0.66),
-                faint: Color::WHITE.alpha(0.49),
-                card: look.card,
-                track: look.track,
-                well: Color::WHITE.alpha(0.065),
-                raised: Color::WHITE.alpha(0.17),
-                glow: Color::WHITE.alpha(0.065),
-                line: Color::WHITE.alpha(0.09),
-                accent,
-                on_accent,
-                tint: (base.alpha(strength), deep.alpha((strength + 0.08).min(0.97))),
-                solid: Color::from_hsl(h, 0.10, 0.09),
-                rim: (Color::WHITE.alpha(0.16), Color::WHITE.alpha(0.048)),
-                edge: None,
-                good: rgb(0x4ade80),
-                warn: rgb(0xfbbf24),
-                bad: look.alert,
+    /// The colours of one screen. `wall`: `None` for a wallpaper without colour. `picked`: an accent chosen by hand,
+    /// which stands in for that of the wallpaper while the panels keep its hues.
+    pub fn new(dark: bool, wall: Option<Wall>, picked: Option<Color>, strength: f32) -> Self {
+        let mut look = match (dark, wall) {
+            (false, _) => AILUNE.light,
+            (true, Some(_)) => AILUNE.dark,
+            (true, None) => AILUNE.grey,
+        };
+        let (mut text, mut chosen, mut on_chosen) = (look.text, look.chosen, look.on_chosen);
+        let (panel, island) = match wall {
+            Some(w) => {
+                let one = w.one_hue();
+                let zones = if one { [w.hue; 3] } else { w.zones };
+                let between = zones[0] + apart(zones[0], zones[1]) / 2.0;
+                let panel: [(f32, f32); 3] = match (dark, one) {
+                    (true, false) => [(0.5, 0.15), (0.5, 0.11), (0.5, 0.11)],
+                    (true, true) => [(0.68, 0.19), (0.68, 0.15), (0.68, 0.12)],
+                    (false, _) => [(0.6, 0.95); 3],
+                };
+                let island = match (dark, one) {
+                    (true, false) => (0.5, 0.10),
+                    (true, true) => (0.7, 0.14),
+                    (false, _) => (0.5, 0.95),
+                };
+                if dark {
+                    chosen = Color::from_hsl(w.hue, 0.8, 0.94);
+                    on_chosen = Color::from_hsl(w.hue, 0.83, 0.07);
+                } else {
+                    text = Color::from_hsl(zones[1], 0.35, 0.09);
+                    chosen = Color::from_hsl(zones[1], 0.4, 0.16);
+                }
+                (std::array::from_fn(|i| Color::from_hsl(zones[i], panel[i].0, panel[i].1)), Color::from_hsl(between, island.0, island.1))
             }
-        } else {
-            // White glass needs more body than black, or a dark wallpaper makes it look dirty.
-            let strength = 1.0 - (1.0 - strength) * 0.62;
-            let base = Color::from_hsl(h, 0.30, 0.97);
-            let mut accent = accent;
-            while accent.contrast(Color::WHITE) < 4.5 {
-                accent = accent.mix(Color::BLACK, 0.06);
+            None if dark => (look.panel, look.island),
+            // The design has no light look without colour: an off-white, with near black for what is chosen.
+            None => {
+                (text, chosen, on_chosen) = (rgb(0x1c1a18), rgb(0x2a2622), AILUNE.grey.chosen);
+                for s in [&mut look.card, &mut look.raised, &mut look.track, &mut look.badge] {
+                    *s = Color::BLACK.alpha(s.a);
+                }
+                ([rgb(0xf4f3f1); 3], rgb(0xf1f0ee))
             }
-            Self {
-                dark,
-                text: look.text,
-                dim: Color::BLACK.alpha(0.68),
-                faint: Color::BLACK.alpha(0.56),
-                card: look.card,
-                track: look.track,
-                well: Color::BLACK.alpha(0.055),
-                raised: Color::WHITE.alpha(0.88),
-                glow: Color::BLACK.alpha(0.045),
-                line: Color::BLACK.alpha(0.08),
-                accent,
-                on_accent: Color::WHITE,
-                tint: (base.alpha(strength), base.mix(Color::from_hsl(h, 0.35, 0.9), 0.6).alpha((strength + 0.06).min(0.97))),
-                solid: Color::from_hsl(h, 0.16, 0.95),
-                rim: (Color::WHITE.alpha(0.7), Color::WHITE.alpha(0.21)),
-                edge: None,
-                good: rgb(0x16a34a),
-                warn: rgb(0x92400e),
-                bad: look.alert,
+        };
+        // What can show: the opaque panel, and the glass with the brightest or darkest thing behind it.
+        let behind = if dark { Color::WHITE } else { Color::BLACK };
+        let grounds: Vec<Color> = panel.iter().chain([&island]).flat_map(|&p| [p, behind.mix(p, body(strength))]).collect();
+        let on = |surface: Color| grounds.iter().map(move |&g| over(surface, g));
+        // Small grey words lie on cards and in fields; on the brighter `raised` surfaces stands the text itself.
+        let words: Vec<Color> = grounds.iter().copied().chain([look.card, look.track, look.badge].into_iter().flat_map(on)).collect();
+        let marks: Vec<Color> = grounds.iter().copied().chain(on(look.card)).collect();
+        let secondary = match (dark, wall) {
+            (true, Some(w)) => shade(w.hue, 0.15, 0.78, 0.01, 4.6, &words),
+            (true, None) => shade(40.0, 0.04, 0.76, 0.01, 4.6, &words),
+            (false, Some(w)) => shade(if w.one_hue() { w.hue } else { w.zones[1] }, 0.12, 0.32, -0.01, 4.6, &words),
+            (false, None) => shade(0.0, 0.0, 0.32, -0.01, 4.6, &words),
+        };
+        let (accent, on_accent) = match (picked, wall) {
+            // A grey one has no hue to go by.
+            (Some(c), _) if c.hsl().1 < 0.1 => {
+                let c = until(c, if dark { Color::WHITE } else { Color::BLACK }, 3.0, &marks);
+                (c, if c.contrast(rgb(0x101014)) >= c.contrast(Color::WHITE) { rgb(0x101014) } else { Color::WHITE })
             }
+            (Some(c), _) => accent_of(dark, c.hsl().0, &marks),
+            (None, Some(w)) => accent_of(dark, w.hue, &marks),
+            (None, None) if dark => (look.accent, look.on_accent),
+            (None, None) => (chosen, on_chosen),
+        };
+        let readable_on = |c| until(c, if dark { Color::WHITE } else { Color::BLACK }, 4.5, &marks);
+        let faded = |line: Color, top: f32| (line.alpha(top), line.alpha(top * 0.3));
+        Self {
+            dark,
+            text,
+            dim: secondary,
+            faint: secondary,
+            card: look.card,
+            track: look.track,
+            well: look.track,
+            raised: look.raised,
+            glow: if dark { Color::WHITE.alpha(0.065) } else { Color::BLACK.alpha(0.045) },
+            line: if dark { Color::WHITE.alpha(0.09) } else { Color::BLACK.alpha(0.08) },
+            accent,
+            on_accent,
+            accent_text: if least(accent, &words) >= 4.5 { accent } else { text },
+            chosen,
+            on_chosen,
+            tint: panel.map(|c| c.alpha(body(strength))),
+            island: island.alpha(body(strength)),
+            solid: panel[1],
+            rim: faded(Color::WHITE, if dark { 0.06 } else { 0.5 }),
+            edge: None,
+            // Lighter or darker where a panel of the same colour would swallow them.
+            good: readable_on(if dark { rgb(0x4ade80) } else { rgb(0x166534) }),
+            warn: readable_on(if dark { rgb(0xfbbf24) } else { rgb(0x92400e) }),
+            bad: readable_on(look.alert),
         }
+    }
+    /// The same for an island of the bar.
+    pub fn for_island(self) -> Self {
+        Self { tint: [self.island; 3], solid: self.island.alpha(1.0), ..self }
+    }
+    /// Another colour, such as that of an album cover, the way the accent of this look would be made of it.
+    pub fn accented(&self, c: Color) -> Color {
+        if c.hsl().1 < 0.1 {
+            return c;
+        }
+        let card = over(self.card, self.solid);
+        accent_of(self.dark, c.hsl().0, &[self.solid, card]).0
     }
     /// Only the colours of the theme, and nothing that lets the desktop shine through.
     pub fn contrast(c: Contrast) -> Self {
@@ -250,7 +406,11 @@ impl Palette {
             line: c.text,
             accent,
             on_accent,
-            tint: (c.window, c.window),
+            accent_text: if accent.contrast(c.window) >= 4.5 { accent } else { c.text },
+            chosen: accent,
+            on_chosen: on_accent,
+            tint: [c.window; 3],
+            island: c.window,
             solid: c.window,
             rim: (c.text, c.text),
             edge: Some(c.text),
@@ -296,25 +456,95 @@ mod tests {
         assert_eq!(accent(&img(0x404040, 100)), None);
         assert_eq!(accent(&[]), None);
     }
-    /// WCAG AA for small text, on panels without glass and on what lies on them. On glass the wallpaper has a say too.
+    /// Every kind of wallpaper: one hue, three of them, and none.
+    fn walls() -> impl Iterator<Item = Option<Wall>> {
+        (0..360)
+            .step_by(5)
+            .flat_map(|h| {
+                let h = h as f32;
+                [Some(Wall::plain(h)), Some(Wall { zones: [h, (h + 110.0) % 360.0, (h + 220.0) % 360.0], hue: h })]
+            })
+            .chain([None])
+    }
+    /// What is really on the screen: the tint of the glass over the brightest or darkest thing behind it, or the
+    /// opaque panel, and a surface on that.
+    fn grounds(p: &Palette, tint: &[Color], surfaces: &[Option<Color>]) -> Vec<Color> {
+        let behind = if p.dark { Color::WHITE } else { Color::BLACK };
+        let glass = tint.iter().flat_map(|&t| [over(t, behind), t.alpha(1.0)]);
+        glass.flat_map(|g| surfaces.iter().map(move |s| s.map_or(g, |s| over(s, g)))).collect()
+    }
+    fn panel_and_island(p: &Palette) -> [Color; 4] {
+        [p.tint[0], p.tint[1], p.tint[2], p.island]
+    }
+
+    /// WCAG AA: 4.5 for small text, 3 for signs, at the default tint.
     #[test]
-    fn small_grey_text_is_readable() {
-        for h in (0..360).step_by(15) {
+    fn words_are_readable_on_every_wallpaper() {
+        let mut low = [[f32::MAX; 4]; 2];
+        for wall in walls() {
             for dark in [true, false] {
-                let p = Palette::new(dark, vivid(Color::from_hsl(h as f32, 0.9, 0.4)), 0.7);
-                let on = |c: Color, below: Color| below.mix(c.alpha(1.0), c.a);
-                // Warnings are words too, written on the cards.
-                for (name, c) in [("warn", p.warn), ("bad", p.bad)] {
-                    let seen = c.contrast(on(p.card, p.solid));
-                    assert!(seen >= 4.5, "hue {h} dark {dark} {name}: {seen}");
+                let p = Palette::new(dark, wall, None, 0.62);
+                let words = grounds(&p, &panel_and_island(&p), &[None, Some(p.card), Some(p.track)]);
+                let raised = grounds(&p, &panel_and_island(&p), &[Some(p.raised)]);
+                assert!(least(p.text, &raised) >= 4.5, "{wall:?} dark {dark} on raised: {}", least(p.text, &raised));
+                for (what, ink) in [("text", p.text), ("dim", p.dim), ("faint", p.faint), ("accent text", p.accent_text)] {
+                    assert!(least(ink, &words) >= 4.5, "{wall:?} dark {dark} {what}: {}", least(ink, &words));
                 }
-                for below in [p.solid, on(p.card, p.solid), on(p.well, p.solid)] {
-                    let (dim, faint) = (on(p.dim, below).contrast(below), on(p.faint, below).contrast(below));
-                    assert!(faint >= 4.5, "hue {h} dark {dark}: {faint}");
-                    assert!(dim >= faint * 1.4, "the two greys can be told apart: {dim} {faint}");
+                // A tile that is on is washed in the accent, and its words are in the colour of the text.
+                let washed = grounds(&p, &panel_and_island(&p), &[Some(p.accent.alpha(0.16))]);
+                assert!(least(p.text, &washed) >= 4.5, "{wall:?} dark {dark} on an accent wash: {}", least(p.text, &washed));
+                // Warnings are words too, and so is what says that something was copied.
+                let cards = grounds(&p, &panel_and_island(&p), &[None, Some(p.card)]);
+                for (what, ink) in [("warn", p.warn), ("bad", p.bad), ("good", p.good)] {
+                    assert!(least(ink, &cards) >= 4.5, "{wall:?} dark {dark} {what}: {}", least(ink, &cards));
+                }
+                assert!(least(p.accent, &cards) >= 3.0, "{wall:?} dark {dark} accent: {}", least(p.accent, &cards));
+                assert!(p.on_accent.contrast(p.accent) >= 4.5, "{wall:?} dark {dark}: {}", p.on_accent.contrast(p.accent));
+                assert!(p.on_chosen.contrast(p.chosen) >= 4.5, "{wall:?} dark {dark}: {}", p.on_chosen.contrast(p.chosen));
+                let n = &mut low[dark as usize];
+                for (low, k) in n.iter_mut().zip([least(p.faint, &words), least(p.accent, &cards), p.on_accent.contrast(p.accent), least(p.text, &words)]) {
+                    *low = low.min(k);
                 }
             }
         }
+        println!("least [secondary, accent on card, ink on accent, text]: light {:?} dark {:?}", low[0], low[1]);
+    }
+
+    #[test]
+    fn a_chosen_accent_keeps_the_panel_and_stays_readable() {
+        for c in [0x7aa2f7, 0xfacc15, 0x4ade80, 0xf472b6, 0xffffff, 0x000000] {
+            for dark in [true, false] {
+                let wall = Some(Wall::plain(30.0));
+                let c = if dark { readable(rgb(c)) } else { rgb(c) };
+                let (p, own) = (Palette::new(dark, wall, Some(c), 0.62), Palette::new(dark, wall, None, 0.62));
+                assert_eq!((p.tint, p.chosen), (own.tint, own.chosen));
+                let cards = grounds(&p, &panel_and_island(&p), &[None, Some(p.card)]);
+                assert!(least(p.accent, &cards) >= 3.0 && p.on_accent.contrast(p.accent) >= 4.5, "{c:?} dark {dark}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_panel_follows_the_three_parts_of_the_wallpaper() {
+        let hues = |p: Palette| p.tint.map(|c| c.hsl().0.round());
+        let three = Wall { zones: [10.0, 130.0, 250.0], hue: 130.0 };
+        assert_eq!(hues(Palette::new(true, Some(three), None, 0.62)), [10.0, 130.0, 250.0]);
+        // Within 30 degrees, also across the red: one hue, that of the whole.
+        let close = Wall { zones: [350.0, 10.0, 0.0], hue: 5.0 };
+        assert_eq!(hues(Palette::new(true, Some(close), None, 0.62)), [5.0; 3]);
+        let grey = Palette::new(true, None, None, 0.62);
+        assert_eq!((grey.tint[0].alpha(1.0), grey.accent, grey.chosen), (rgb(0x1a1a1c), rgb(0xf4ead9), rgb(0xf4ead9)));
+    }
+
+    #[test]
+    fn each_part_of_a_picture_has_its_own_hue() {
+        // Red on the left, green in the middle, blue on the right.
+        let row: Vec<u8> = (0..30).flat_map(|x| [if x < 10 { 220 } else { 30 }, if (10..20).contains(&x) { 220 } else { 30 }, if x >= 20 { 220 } else { 30 }, 255]).collect();
+        let wall = Wall::of(&row.repeat(30), 30).unwrap();
+        assert_eq!(wall.zones.map(f32::round), [0.0, 120.0, 240.0]);
+        assert_eq!(Wall::of(&[128, 128, 128, 255].repeat(100), 10), None);
+        assert_eq!(Wall::of(&[255; 400], 10), None);
+        assert_eq!(Wall::of(&[], 0), None);
     }
     #[test]
     fn a_contrast_theme_stays_readable() {
@@ -338,20 +568,10 @@ mod tests {
                 assert!(ink.contrast(p.solid) >= 4.5, "{t:x?}: {}", ink.contrast(p.solid));
             }
             assert!(p.text.contrast(p.track) >= 4.5 && p.on_accent.contrast(p.accent) >= 4.5, "{t:x?}");
-            assert!([p.tint.0, p.tint.1, p.rim.0, p.rim.1, p.card, p.track].iter().all(|c| c.a == 1.0), "nothing shines through");
+            assert!([p.tint[0], p.tint[2], p.island, p.rim.0, p.rim.1, p.card, p.track].iter().all(|c| c.a == 1.0), "nothing shines through");
         }
         // One made by hand, with a highlight and links nobody could see.
         let p = Palette::contrast(theme([0x000000, 0xffffff, 0x101010, 0x202020, 0x000033]));
         assert_eq!((p.accent, p.on_accent, p.warn), (Color::WHITE, Color::BLACK, Color::WHITE));
-    }
-    #[test]
-    fn text_is_readable_on_every_accent() {
-        for h in (0..360).step_by(15) {
-            for dark in [true, false] {
-                let p = Palette::new(dark, vivid(Color::from_hsl(h as f32, 0.9, 0.4)), 0.7);
-                assert!(p.text.contrast(p.solid) > 7.0);
-                assert!(p.on_accent.contrast(p.accent) > 3.0, "hue {h} dark {dark}: {}", p.on_accent.contrast(p.accent));
-            }
-        }
     }
 }

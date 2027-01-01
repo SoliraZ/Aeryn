@@ -360,7 +360,7 @@ fn closer(ui: &mut Ui, i: &StashItem, a: Rect) {
                 ui.center(site.split(['/', '?', '#']).next().unwrap_or(&site), a.cut_top(24.0), 17.0, 600, c.text);
                 a.cut_top(4.0);
                 ui.p.clip(a);
-                ui.p.text(t, a, TextStyle { size: 12.5, weight: 400, align: Align::Center, color: c.accent, wrap: true });
+                ui.p.text(t, a, TextStyle { size: 12.5, weight: 400, align: Align::Center, color: c.accent_text, wrap: true });
                 ui.p.unclip();
             }
             // A few words get the whole place.

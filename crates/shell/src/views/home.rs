@@ -255,7 +255,7 @@ pub fn player_name(st: &State, source: &str) -> String {
 fn media(ui: &mut Ui, r: Rect) {
     let (st, c) = (ui.st, ui.c);
     let Some(t) = &st.track else { return };
-    let tint = music_color(st);
+    let tint = music_color(ui);
     let open = player_target(st, &t.app).map(|act| match act {
         Act::App(id) => Act::Playing(id),
         other => other,

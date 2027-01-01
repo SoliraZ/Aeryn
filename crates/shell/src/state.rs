@@ -3,7 +3,7 @@ use crate::ui::Badge;
 use smooth_compose::Bitmap;
 use smooth_core::agents::{Agent, Maker, Phase};
 use smooth_core::calendars::{self, Day};
-use smooth_core::color::{Color, Contrast, Palette};
+use smooth_core::color::{Color, Contrast, Palette, Wall};
 use smooth_core::config::{Agents, Animations, AppsOn, AtRest, Border, Calendar, Config, Corner, DateShows, Hide, Island, Previews, Profile, Saving, Several, Tool, TrayDrop};
 use smooth_core::date::{countdown, minutes, Date};
 use smooth_core::edit::TextBox;
@@ -606,9 +606,14 @@ pub struct State {
     pub week: usize,
     /// While a contrast theme is on in Windows, its colours are the ones to use.
     pub contrast: Option<Contrast>,
+    /// The colours of the main screen.
     pub pal: Palette,
-    /// Taken from the wallpaper.
-    pub accent: Color,
+    /// The hues of the wallpaper of each screen, the main one first. `None` where it has no colour.
+    pub hues: Vec<(isize, Option<Wall>)>,
+    /// The colours of each of those screens.
+    pals: Vec<(isize, Palette)>,
+    /// An accent chosen by hand or taken from Windows, instead of that of the wallpaper.
+    pub picked: Option<Color>,
     /// Local time in seconds.
     pub now: i64,
     pub user: String,
@@ -826,6 +831,9 @@ impl Display {
     }
 }
 
+/// The hue until a wallpaper has been looked at.
+const UNSEEN: Wall = Wall::plain(221.0);
+
 /// A row in the list of notifications.
 pub struct NoteRow {
     /// Which one it is.
@@ -839,16 +847,17 @@ pub struct NoteRow {
 }
 impl State {
     pub fn new(cfg: Config, look: os::util::SystemLook) -> State {
-        let accent = smooth_core::color::rgb(0x7aa2f7);
         let now = os::util::local_now();
         State {
-            pal: Palette::new(true, accent, cfg.look.tint),
+            pal: Palette::new(true, Some(UNSEEN), None, cfg.look.tint),
+            hues: vec![],
+            pals: vec![],
+            picked: None,
             cfg,
             look,
             rtl: false,
             week: 0,
             contrast: None,
-            accent,
             now,
             user: String::new(),
             fonts: vec![],
@@ -990,21 +999,34 @@ impl State {
             Saving::Never => false,
         }
     }
-    /// The colours for everything.
-    pub fn colour(&mut self, dark: bool, accent: Color) {
+    /// The colours for everything, made anew from the wallpapers.
+    pub fn colour(&mut self, dark: bool, picked: Option<Color>) {
+        self.picked = picked;
+        self.pal = self.made(dark, self.wall(0));
+        self.pals = self.hues.iter().map(|&(monitor, wall)| (monitor, self.made(dark, wall))).collect();
+    }
+    fn made(&self, dark: bool, wall: Option<Wall>) -> Palette {
         if let Some(c) = self.contrast {
-            self.pal = Palette::contrast(c);
-            return;
+            return Palette::contrast(c);
         }
         let look = &self.cfg.look;
-        self.pal = Palette::new(dark, accent, look.tint);
+        let mut pal = Palette::new(dark, wall, self.picked, look.tint);
         let line = match look.border {
-            Border::Normal => return,
+            Border::Normal => return pal,
             Border::Clear if dark => Color::WHITE.alpha(0.45),
             Border::Clear => Color::BLACK.alpha(0.30),
             Border::Off => Color::WHITE.alpha(0.0),
         };
-        self.pal.rim = (line, line.alpha(line.a * 0.6));
+        pal.rim = (line, line.alpha(line.a * 0.6));
+        pal
+    }
+    /// The hues of the wallpaper of a screen, those of the main one for a screen not looked at yet.
+    pub fn wall(&self, monitor: isize) -> Option<Wall> {
+        self.hues.iter().find(|h| h.0 == monitor).or(self.hues.first()).map_or(Some(UNSEEN), |h| h.1)
+    }
+    /// The colours of one screen.
+    pub fn palette(&self, monitor: isize) -> Palette {
+        self.pals.iter().find(|p| p.0 == monitor).map_or(self.pal, |p| p.1)
     }
     pub fn today(&self) -> Date {
         Date::of(self.now)
