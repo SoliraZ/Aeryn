@@ -430,6 +430,16 @@ impl<'a> Painter<'a> {
             unsafe { self.dc.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: r(a), radiusX: q, radiusY: q }, &b) }
         }
     }
+    /// A gradient at 165 degrees, as a panel has it.
+    pub fn fill_slant(&self, a: Rect, radius: f32, stops: &[(f32, Color)]) {
+        let q = radius.min(a.w / 2.0).min(a.h / 2.0);
+        let start = (self.at_x(a.x + a.w * 0.37), a.y);
+        let end = (self.at_x(a.x + a.w * 0.63), a.bottom());
+        let a = self.at(a);
+        if let Some(b) = self.gradient(stops, start, end) {
+            unsafe { self.dc.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: r(a), radiusX: q, radiusY: q }, &b) }
+        }
+    }
     pub fn stroke(&self, a: Rect, radius: f32, width: f32, col: Color) {
         let a = self.at(a).inset(width / 2.0, width / 2.0);
         let q = (radius - width / 2.0).max(0.0).min(a.w / 2.0).min(a.h / 2.0);
