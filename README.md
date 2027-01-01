@@ -231,7 +231,8 @@ A program in the place of the taskbar sees more than most. None of this leaves y
   under the pointer.
 - **Files of others.** The list of notifications of Windows, the recent files, the names of new downloads if you want to be told, the lists of games of Steam, and
   what T3 Code, the Claude app, Codex, Copilot, OpenCode and Orca keep about limits and sessions. Changed are only the status line of Claude Code when you connect it, with a copy of the old
-  file beside it, and the shortcut to a recent file that you take off the list.
+  file beside it, and the shortcut to a recent file that you take off the list. If Smooth was connected to Claude Code after Aeryn, removing Aeryn also puts your
+  earlier line where Smooth keeps it.
 
 ## Several accounts of Claude Code
 
