@@ -196,6 +196,17 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             st.cfg.pill.at_rest = AtRest::Nothing;
             return Some(vec![]);
         }
+        // The whole bar with nothing but the pill at rest, and the same while the volume or the brightness changes.
+        "bar-rest" | "bar-volume" | "bar-light" => {
+            quiet(st);
+            let soon = Instant::now() + Duration::from_secs(60);
+            match name {
+                "bar-volume" => st.volume_until = Some(soon),
+                "bar-light" => st.light = Some((0.7, soon)),
+                _ => {}
+            }
+            return Some(vec![]);
+        }
         "home" | "player" => {
             st.apps.iter_mut().find(|a| a.id == "MSEdge")?.target = r"C:\Apps\msedge.exe".into();
             st.sound.sessions.push(os::audio::Session { exe: r"C:\Apps\msedge.exe".into(), volume: 0.65, muted: false, playing: true });
