@@ -66,7 +66,7 @@ it. The thinner the tint, the more is held back, so that the glass never lets in
 Where nothing is meant to shine through (the plain panel, transparency off in Windows, saved power) the tint is as it was before:
 92.4 % at the default, between 86 and 99 %, and nothing is held back (`Palette::new` with `opaque`). A contrast theme has its own colours.
 
-In the light look an orange or a yellow (hue 21 to 65) that shows at 3 to 1 on the glass is brown, whatever its saturation. Filled
+In the light look an orange or a yellow (hue 18 to 65) that shows at 3 to 1 on the glass is brown, whatever its saturation. Filled
 shapes are therefore `#ed5b0c` with dark ink (`Palette::fill`, `on_accent`) and carry that 3 to 1 on an edge of 1.5 px in the accent
 (`fill_edge`, drawn by `Ui::lit`). Signs, lines and washes keep the accent. Every other hue, and the dark look, fill with the accent itself
 and have no edge.

@@ -270,10 +270,16 @@ fn until(mut ink: Color, end: Color, want: f32, below: &[Color]) -> Color {
     ink
 }
 
+/// Oranges and yellows, which darkened for light glass turn brown. A little below the orange of the design, whose hue is
+/// 21 to the digit.
+fn browns(hue: f32) -> bool {
+    (18.0..65.0).contains(&hue)
+}
+
 /// The accent of one hue and what is written on it. `marks`: what signs in that colour lie on.
 fn accent_of(dark: bool, hue: f32, marks: &[Color]) -> (Color, Color) {
     // Darkening an orange or a yellow of the light look without changing its hue turns it brown.
-    let h = if !dark && hue > 21.0 && hue < 65.0 { 21.0 } else { hue };
+    let h = if !dark && browns(hue) { 21.0 } else { hue };
     let mut on = Color::from_hsl(h, 0.83, 0.07);
     if dark {
         let mut l = 0.66;
@@ -532,7 +538,7 @@ impl Palette {
             (None, None) => (chosen, on_chosen),
         };
         let (fill, on_accent, fill_edge) = match hue {
-            Some(h) if !dark && h > 21.0 && h < 65.0 => (ORANGE.0, ORANGE.1, Some(accent)),
+            Some(h) if !dark && browns(h) => (ORANGE.0, ORANGE.1, Some(accent)),
             _ => (accent, on_accent, None),
         };
         let readable_on = |c| until(c, if dark { Color::WHITE } else { Color::BLACK }, 4.5, &marks);
@@ -752,10 +758,10 @@ mod tests {
                 let p = Palette::new(dark, Some(wall), None, 0.62, false);
                 let picked = Palette::new(dark, Some(Wall::plain(280.0)), Some(Color::from_hsl(hue as f32, 0.9, 0.5)), 0.62, false);
                 for p in [p, picked] {
-                    if !dark && (25..65).contains(&hue) {
+                    if !dark && (20..65).contains(&hue) {
                         assert_eq!((p.fill.hex().as_str(), p.on_accent.hex().as_str()), ("#ed5b0c", "#211203"), "{hue}");
                         assert_eq!(p.fill_edge, Some(p.accent), "{hue}");
-                    } else if dark || !(20..=65).contains(&hue) {
+                    } else if dark || !(18..=65).contains(&hue) {
                         assert_eq!((p.fill, p.fill_edge), (p.accent, None), "{hue} dark {dark}");
                     }
                 }
@@ -763,6 +769,22 @@ mod tests {
         }
         let grey = Palette::new(false, None, None, 0.62, false);
         assert_eq!((grey.fill, grey.fill_edge), (grey.accent, None));
+    }
+
+    #[test]
+    fn the_orange_of_the_design_is_inside_the_bounds() {
+        let light = |c: Color| Palette::new(false, Some(Wall::plain(280.0)), Some(c), 0.62, false);
+        for (hue, bright) in [(17.9, false), (18.0, true), (20.9, true), (21.0, true)] {
+            let p = light(Color::from_hsl(hue, 0.9, 0.5));
+            assert_eq!(p.fill_edge.is_some(), bright, "{hue}");
+        }
+        for c in [0xe8590c, 0xff5900] {
+            assert_eq!(light(rgb(c)).fill.hex(), "#ed5b0c", "{c:06x}");
+        }
+        // A red keeps its own hue.
+        let red = light(rgb(0xdc2626));
+        assert_eq!((red.fill, red.fill_edge), (red.accent, None));
+        assert!(apart(red.accent.hsl().0, 0.0).abs() < 1.0, "{}", red.accent.hex());
     }
 
     #[test]
