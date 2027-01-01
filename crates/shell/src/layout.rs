@@ -270,11 +270,17 @@ mod tests {
     use super::*;
     use smooth_compose::Gfx;
     use smooth_core::config::DiskShows;
+    use smooth_core::date::Date;
     use smooth_platform::power::Battery;
     use smooth_platform::stats::{Disk, Stats};
     fn screen(w: f32, h: f32) -> (Ctx, State) {
         let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
-        (Ctx { apps: 0, monitor: 0, w, h }, State::new(Default::default(), look))
+        let mut st = State::new(Default::default(), look);
+        // The pill greets by the hour, and how wide the greeting is decides what else finds room. Not by the clock of this
+        // computer, then, but always in a morning: "Good night" leaves room for one island more, and beside "Good
+        // afternoon" the volume shows as a line and not as a ring.
+        st.now = Date::new(2026, 12, 24).at(9 * 60);
+        (Ctx { apps: 0, monitor: 0, w, h }, st)
     }
     fn shared() -> Shared {
         Gfx::fonts().unwrap()
