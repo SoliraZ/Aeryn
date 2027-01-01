@@ -592,8 +592,8 @@ mod tests {
 
     #[test]
     fn says_the_name_of_this_program() {
-        assert_eq!(branded("Update Smooth"), "Update Aeryn");
-        assert_eq!(branded("Smooth {} is here"), "Aeryn {} is here");
+        assert_eq!(branded("Update Smooth"), "Update Ailune");
+        assert_eq!(branded("Smooth {} is here"), "Ailune {} is here");
         assert_eq!(branded("Settings"), "Settings");
     }
     #[test]

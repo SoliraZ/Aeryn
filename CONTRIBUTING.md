@@ -1,4 +1,4 @@
-# Changing Aeryn
+# Changing Ailune
 
 Start with [docs/DESIGN.md](docs/DESIGN.md); it is short and says which rules must hold.
 Changes come in through pull requests.
@@ -15,10 +15,10 @@ Changes come in through pull requests.
 
 ```
 cargo build -p smooth-shell --profile fast     builds in seconds, runs like the release
-target\fast\aeryn.exe --try                   beside your taskbar, no keys taken
+target\fast\ailune.exe --try                   beside your taskbar, no keys taken
 ```
 
-Please use `--try` while working. If you do hide the taskbar and something goes wrong, `aeryn --restore` brings it back.
+Please use `--try` while working. If you do hide the taskbar and something goes wrong, `ailune --restore` brings it back.
 
 ## Before you send a change
 
@@ -29,7 +29,7 @@ cargo test --workspace
 ```
 
 - Logic belongs in `core`, with a test. A bug that can be tested gets a test that failed before the fix.
-- A change to a view comes with a picture: `aeryn --render home out.png`, dark and light, and once with `de` or `ru`, whose texts are
+- A change to a view comes with a picture: `ailune --render home out.png`, dark and light, and once with `de` or `ru`, whose texts are
   longer. It also says which texts did not fit.
   `tools\render-views.ps1 -OutDir <folder outside the repository>` draws all views at once, to compare before and after.
 - Nothing may run while nothing happens. After a change to timers or animations, look at the processor time of an idle copy.
@@ -65,24 +65,24 @@ everything the others have. At the top of a file:
   stands between the day and the month ("5 de enero"). `@add_date_joiners` go with a date, but not with other days and times ("no dia 5 de março"),
   and `@add_year` stands behind a year. After one of the `@add_articles` a short name of a day is an ordinary word ("the sun", "la mer"). Leave out what the language does not have.
 
-Look at the result with `aeryn --render settings-general out.png de`, and at narrow places such as `quick`, `home`, `settings-bar` and `settings-ai`.
+Look at the result with `ailune --render settings-general out.png de`, and at narrow places such as `quick`, `home`, `settings-bar` and `settings-ai`.
 The command names the texts that were cut.
 
 ## Making a release
 
-1. Write a section `## x.y.z` at the top of [CHANGELOG-AERYN.md](CHANGELOG-AERYN.md). It is the text of the release and what people read before they update.
+1. Write a section `## x.y.z` at the top of [CHANGELOG-AILUNE.md](CHANGELOG-AILUNE.md). It is the text of the release and what people read before they update.
    Use headings, lists and plain sentences; the program shows nothing else.
 2. Set the same version in `Cargo.toml`, and run `cargo check` so that `Cargo.lock` follows.
-3. Commit, get it into `main` through a pull request, then `git tag aeryn-vx.y.z` on `main` and `git push origin aeryn-vx.y.z`.
+3. Commit, get it into `main` through a pull request, then `git tag ailune-vx.y.z` on `main` and `git push origin ailune-vx.y.z`.
    Never `git push --tags`: the `v…` tags are those of Smooth and would publish it from this repository.
 
-[The workflow](.github/workflows/release.yml) compares the three, tests, builds and publishes. Every copy of Aeryn offers the new version within six hours,
+[The workflow](.github/workflows/release.yml) compares the three, tests, builds and publishes. Every copy of Ailune offers the new version within six hours,
 so try the build before the tag. To take a release back, delete it on GitHub and publish a higher number: nobody goes back to a lower one.
 
 ## Reporting a problem
 
-Say which build of Windows you have (`winver`), how many screens and at what scaling, and whether it also happens with `--try`. If Aeryn ended by itself,
-add `%LOCALAPPDATA%\Aeryn\crash.txt`.
+Say which build of Windows you have (`winver`), how many screens and at what scaling, and whether it also happens with `--try`. If Ailune ended by itself,
+add `%LOCALAPPDATA%\Ailune\crash.txt`.
 
 ## Licence
 

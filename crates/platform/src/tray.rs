@@ -1189,7 +1189,7 @@ mod tests {
             unsafe { DefWindowProcW(h, m, w, l) }
         }
         let h = unsafe {
-            let wc = WNDCLASSW { lpfnWndProc: Some(hear), lpszClassName: w!("AerynTrayTest"), ..Default::default() };
+            let wc = WNDCLASSW { lpfnWndProc: Some(hear), lpszClassName: w!("AiluneTrayTest"), ..Default::default() };
             RegisterClassW(&wc);
             CreateWindowExW(Default::default(), wc.lpszClassName, None, Default::default(), 0, 0, 0, 0, Some(HWND_MESSAGE), None, None, None).unwrap()
         };

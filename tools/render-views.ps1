@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Draws every view into pictures with `aeryn --render`, to compare them before and after a change to the interface.
+Draws every view into pictures with `ailune --render`, to compare them before and after a change to the interface.
 
 .DESCRIPTION
 Nothing is shown on the screen and nothing is installed. One folder for each variant is written under OutDir:
@@ -85,7 +85,7 @@ if (-not $Exe) {
     $target = if (-not $env:CARGO_TARGET_DIR) { Join-Path $repository 'target' }
         elseif ([IO.Path]::IsPathRooted($env:CARGO_TARGET_DIR)) { $env:CARGO_TARGET_DIR }
         else { Join-Path $repository $env:CARGO_TARGET_DIR }
-    $Exe = Join-Path $target 'debug\aeryn.exe'
+    $Exe = Join-Path $target 'debug\ailune.exe'
 }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
 

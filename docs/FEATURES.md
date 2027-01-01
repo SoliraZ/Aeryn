@@ -1,4 +1,4 @@
-# What Aeryn does, by need
+# What Ailune does, by need
 
 The list to compare against when a new version of Smooth comes in: see [SYNC.md](SYNC.md). It is sorted by the need a thing
 answers, not by its name, so that two ways to the same end stand side by side.
@@ -106,6 +106,6 @@ Every change that adds, moves or removes a feature changes this list in the same
 
 ## Files it keeps
 
-In `%LOCALAPPDATA%\Aeryn`: `config.toml`, `taskbar.txt`, `update.json`, `timer.json`, `claude.json`, `claude-line.txt`,
+In `%LOCALAPPDATA%\Ailune`: `config.toml`, `taskbar.txt`, `update.json`, `timer.json`, `claude.json`, `claude-line.txt`,
 `todos.json`, `events.json`, `screen.json`, `crash.txt`, and the folders `calendars` and `stash`. A new feature must not reuse
 one of these names for something else.

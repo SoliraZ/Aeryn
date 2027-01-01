@@ -1359,7 +1359,7 @@ fn privacy(l: &mut List) {
     l.button(tr("Settings from a file"), tr("Takes the place of what is set now"), tr("Load…"), Act::LoadSettings);
 }
 
-/// What Aeryn is made from.
+/// What Ailune is made from.
 const SMOOTH: &str = "https://github.com/fursonek/smooth";
 
 fn about(l: &mut List) {
