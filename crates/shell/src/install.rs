@@ -226,7 +226,12 @@ fn just_us(line: &str) -> bool {
 /// This program is about to go: where Smooth would go on running it, Smooth gets the line we kept, or none. The only
 /// time Aeryn writes in the folder of Smooth. Says whether our note of the user's line can be forgotten.
 fn release_smooth(theirs: &Path, ours: &Path) -> bool {
-    let kept = std::fs::read_to_string(theirs).ok();
+    let kept = match std::fs::read_to_string(theirs) {
+        Ok(line) => Some(line),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        // It may well be running us: keep what remembers the user's line.
+        Err(_) => return false,
+    };
     if !kept.as_deref().is_some_and(just_us) {
         return !calls_us(kept.as_deref());
     }
@@ -448,6 +453,14 @@ mod tests {
         std::fs::create_dir(&aeryn).unwrap();
         assert!(!release_smooth(&smooth, &aeryn));
         assert_eq!(std::fs::read_to_string(&smooth).unwrap(), OURS);
+        std::fs::remove_dir_all(smooth.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn keeps_our_note_when_the_one_of_smooth_cannot_be_read() {
+        let (smooth, aeryn) = kept("locked", None, Some("ccusage statusline"));
+        std::fs::create_dir(&smooth).unwrap();
+        assert!(!release_smooth(&smooth, &aeryn));
         std::fs::remove_dir_all(smooth.parent().unwrap()).unwrap();
     }
 
