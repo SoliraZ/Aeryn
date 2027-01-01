@@ -919,6 +919,8 @@ impl App {
         let v = match s {
             // The bars of the quick settings.
             Slide::Volume | Slide::Brightness(_) if thick => crate::views::quick::bar_value(x - r.x, r.w),
+            // And those of the mixer, which look the same.
+            Slide::App(_) => crate::views::quick::bar_value(x - r.x, r.w),
             _ if thick => (x - r.x - r.h / 2.0) / (r.w - r.h),
             _ => (x - r.x) / r.w,
         };
