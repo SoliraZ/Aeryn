@@ -55,13 +55,13 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
         items.retain(|i| i.kind != Island::Pill);
     }
     // The apps take what the others leave.
-    let always = if bar.recycle_bin { 2.0 } else { 1.0 } * bar::SLOT;
+    let always = if bar.recycle_bin { 2.0 } else { 1.0 } * bar::slot(st);
     let owner = grown.map(|(i, _)| i);
     let (n, titles) = (st.tasks_on(ctx.monitor).len(), bar::titles(st, *ctx).1);
     loop {
         let others: f32 = items.iter().filter(|i| i.kind != Island::Apps).map(|i| i.w + GAP).sum();
-        let (least, room) = (10.0 + always, width - margin * 2.0 - others - titles);
-        ctx.apps = fit_apps(n, bar::SLOT, least, room);
+        let (least, room) = (2.0 * bar::APPS_SIDE + always, width - margin * 2.0 - others - titles);
+        ctx.apps = fit_apps(n, bar::slot(st), least, room);
         if ctx.apps >= n.min(4) && room >= least {
             break;
         }
@@ -556,6 +556,8 @@ mod tests {
         for i in [Island::Cpu, Island::Ai, Island::Wallpaper] {
             let (mut ctx, mut st) = screen(1920.0, 1080.0);
             st.cfg.bar.order = vec![Island::Apps, Island::Pill, i, Island::Status];
+            // A row that is wider than the widest panel.
+            (st.cfg.pill.at_rest, st.cfg.pill.words) = (smooth_core::config::AtRest::Words, "word ".repeat(40));
             let row = islands(&st, &sh, &mut ctx, None);
             // Just too narrow for the button at rest.
             let margin = st.cfg.bar.distance;
@@ -565,7 +567,7 @@ mod tests {
             let open = islands(&st, &sh, &mut ctx, Some((i, size)));
             let panel = open.iter().find(|p| p.0 == i).unwrap().1;
             assert_eq!((panel.w, panel.h), size);
-            assert!(panel.x >= margin && panel.right() <= ctx.w - margin);
+            assert!(panel.x >= margin && panel.right() <= ctx.w - margin, "{i:?} {panel:?} on {}", ctx.w);
         }
     }
     #[test]

@@ -20,7 +20,8 @@ use smooth_platform::tray::Pace;
 
 /// How high the pill is while it has something to tell. At rest it is as high as the other islands.
 pub const PILL_H: f32 = 46.0;
-pub const SLOT: f32 = 42.0;
+/// What the apps island keeps at each of its two ends, on top of what a slot keeps around its icon.
+pub const APPS_SIDE: f32 = 7.0;
 /// How far a dot or line below an icon reaches from the edge of the island, and how thick it is.
 const DOT_OFF: f32 = 2.0;
 const DOT: f32 = 3.0;
@@ -353,9 +354,9 @@ fn sign(ui: &Ui, glyph: char, r: Rect, size: f32, col: Color) {
 }
 fn gauge(f: &mut Flow, v: f32, glyph: char) {
     let c = f.c;
-    f.add(24.0, |ui, r| {
-        ui.p.ring(r.cx(), r.cy(), 11.0, 2.4, v, load_color(&c, v), c.track);
-        sign(ui, glyph, r, 10.0, c.dim);
+    f.add(20.0, |ui, r| {
+        ui.p.ring(r.cx(), r.cy(), 9.0, 2.4, v, load_color(&c, v), c.track);
+        sign(ui, glyph, r, 9.0, c.dim);
     });
 }
 /// The last `n` loads.
@@ -528,7 +529,7 @@ fn tray(f: &mut Flow, st: &State, ctx: Ctx) {
     f.gap(5.0);
     if others {
         f.add(28.0, |ui, r| {
-            let q = cell(r, edge, 28.0, 32.0);
+            let q = cell(r, edge, 28.0, 30.0);
             // To where they open.
             let way = match edge {
                 Edge::Bottom => g::UP,
@@ -545,7 +546,7 @@ fn tray(f: &mut Flow, st: &State, ctx: Ctx) {
     }
     if visible < pins.len() && !arrow {
         f.add(36.0, |ui, r| {
-            let q = cell(r, edge, 36.0, 32.0);
+            let q = cell(r, edge, 36.0, 30.0);
             ui.center(&format!("+{}", pins.len() - visible), q, 12.0, 600, ui.c.dim);
             ui.spot(q, tr("In the background"), 11.0, Act::Toggle(What::Quick(Quick::Main)));
         });
@@ -621,7 +622,7 @@ fn busy(f: &mut Flow, form: Meters, glyph: char, load: Option<f32>, lately: &std
     f.gap(7.0);
     f.sized(&says, &percent(1.0), 13.0, 600, c.text);
     f.gap(8.0);
-    f.add(52.0, |ui, r| curve(ui, rect(r.x, 11.0, r.w, r.h - 22.0), lately, 30, 1.6));
+    f.add(44.0, |ui, r| curve(ui, r.center(r.w, 12.0), lately, 30, 1.6));
 }
 
 fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
@@ -645,7 +646,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 f.gap(side);
                 let r = f.since(from, 4.0);
                 if let Some(ui) = &mut f.ui {
-                    let s = ui.spot(r, label, 16.0, act);
+                    let s = ui.spot(r, label, r.h.min(r.w) / 2.0, act);
                     s.alt = Act::Open(What::Menu(Menu::Bar));
                     s.detail = detail;
                     s.tip = tip;
@@ -756,7 +757,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
     // A ring is as far from the round end as from the edges.
     let (before, after) = match form {
         _ if f.down => (8.0, 9.0),
-        Meters::Full => (10.0, 14.0),
+        Meters::Full => (13.0, 14.0),
         Meters::Compact if i != Island::Network => (8.0, 11.0),
         _ => (12.0, 12.0),
     };
@@ -838,10 +839,10 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             let marks = matches!(cfg.detail, Detail::Apart | Detail::Marks);
             // The rings, their lines, and the mark in them.
             let (size, width, mark) = match (marks, cfg.both) {
-                (true, true) => (29.0, 2.2, 11.0),
-                (true, false) => (26.0, 2.3, 13.0),
-                (false, both) if quiet || both => (23.5, 2.3, 0.0),
-                _ => (20.0, 3.0, 0.0),
+                (true, true) => (28.0, 2.2, 10.0),
+                (true, false) => (24.0, 2.3, 12.0),
+                (false, both) if quiet || both => (22.0, 2.3, 0.0),
+                _ => (18.0, 3.0, 0.0),
             };
             let mut all: Vec<_> = on_bar(st).filter(|(p, w)| !w.is_empty() || p.balance.is_some()).map(|(p, w)| (Some(p), w)).collect();
             if cfg.detail == Detail::Rings && !cfg.both {
@@ -907,7 +908,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             f.gap(4.0);
             f.add(10.0, |ui, r| {
                 for (i, level) in week.into_iter().enumerate() {
-                    ui.p.fill(rect(r.cx() - 16.5 + 5.0 * i as f32, r.y, 3.0, r.h), 1.5, level_color(&c, level));
+                    ui.p.fill(rect(r.cx() - 13.5 + 4.0 * i as f32, r.y, 3.0, r.h), 1.5, level_color(&c, level));
                 }
             });
             f.gap(4.0);
@@ -921,7 +922,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             f.text(tr("today"), 12.5, 400, c.dim);
             f.gap(9.0);
             for (i, level) in week.into_iter().enumerate() {
-                f.add(10.0, |ui, r| ui.p.fill(r.center(10.0, 10.0), 3.0, level_color(&c, level)));
+                f.add(8.0, |ui, r| ui.p.fill(r.center(8.0, 8.0), 3.0, level_color(&c, level)));
                 f.gap(if i < 6 { 3.0 } else { 0.0 });
             }
         }
@@ -937,7 +938,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
         }
         Island::ScreenTime => {
             for (id, _) in st.screen.top(day, 3) {
-                f.add(20.0, |ui, r| ui.picture(&IconRef::App(id), r.center(20.0, 20.0)));
+                f.add(18.0, |ui, r| ui.picture(&IconRef::App(id), r.center(18.0, 18.0)));
                 f.gap(3.0);
             }
             f.gap(5.0);
@@ -946,7 +947,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
         Island::Wallpaper => {
             f.x = 5.0;
             let down = f.down;
-            f.add(if down { 30.0 } else { 74.0 }, |ui, r| {
+            f.add(if down { 26.0 } else { 44.0 }, |ui, r| {
                 let r = if down { r.inset(5.0, 0.0) } else { r.inset(0.0, 5.0) };
                 match st.desktops.get(&ctx.monitor) {
                     Some(b) => ui.p.image(b, r, r.h / 2.0, 1.0),
@@ -978,6 +979,10 @@ pub fn level_color(c: &Palette, level: u8) -> Color {
     }
 }
 
+/// The room along the bar for one app: its icon and the space around it.
+pub fn slot(st: &State) -> f32 {
+    st.cfg.bar.icon_size + 16.0
+}
 /// Where the icon of an app goes: in the middle, unless it is so large that it has to make way for the dot below it.
 fn place(r: Rect, icon: f32, edge: Edge) -> Rect {
     let across = edge.turn((r.w, r.h)).1;
@@ -1018,7 +1023,7 @@ pub fn titles(st: &State, ctx: Ctx) -> (f32, f32) {
     }
     let all = st.tasks_on(ctx.monitor);
     let n = all.iter().filter(|t| !t.windows.is_empty()).count() as f32;
-    let each = ((ctx.w * 0.42 - all.len() as f32 * SLOT) / n.max(1.0)).min(130.0).floor();
+    let each = ((ctx.w * 0.42 - all.len() as f32 * slot(st)) / n.max(1.0)).min(130.0).floor();
     if each < 44.0 {
         (0.0, 0.0)
     } else {
@@ -1029,14 +1034,14 @@ pub fn titles(st: &State, ctx: Ctx) -> (f32, f32) {
 fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     let (c, edge) = (f.c, edge(st));
     let icon = st.cfg.bar.icon_size;
-    let title = titles(st, ctx).0;
-    f.gap(5.0);
+    let (title, slot) = (titles(st, ctx).0, slot(st));
+    f.gap(APPS_SIDE);
     let tasks = st.tasks_on(ctx.monitor);
     // Without the button there has to be another way to Start, and something else on the island.
     let start = st.cfg.bar.start_button;
     if start != StartButton::Hidden || !st.cfg.general.win_key || tasks.is_empty() {
-        f.add(SLOT, |ui, r| {
-            let a = cell(r, edge, 36.0, 32.0);
+        f.add(slot, |ui, r| {
+            let a = cell(r, edge, slot.min(36.0), 30.0);
             let draw = match start {
                 StartButton::Squares => Drawn::Squares,
                 StartButton::Picture => st.cfg.bar.icons.get(START).and_then(|p| st.icon(p)).map_or(Drawn::Mark, |b| Drawn::Icon(b, 1.0)),
@@ -1051,7 +1056,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     let n = tasks.len().min(ctx.apps);
     for (i, t) in tasks[..n].iter().enumerate() {
         let title = if t.windows.is_empty() { 0.0 } else { title };
-        f.add(SLOT + title, |ui, all| {
+        f.add(slot + title, |ui, all| {
             let r = rect(all.x, all.y, all.w - title, all.h);
             let AppButton { name, act, menu, key } = button(st, t);
             let on = t.windows.contains(&st.active);
@@ -1065,7 +1070,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
             }
             let alert = st.alert(t);
             let open = if t.windows.is_empty() || key != t.id { String::new() } else { comma().to_string() + &plural(t.windows.len() as u64, "window", "windows") };
-            let s = ui.spot(cell(all, edge, SLOT + title - 4.0, 34.0), &format!("{name}{open}"), 11.0, act);
+            let s = ui.spot(cell(all, edge, slot + title - 4.0, 30.0), &format!("{name}{open}"), 11.0, act);
             s.alt = menu;
             let progress = st.progress(t);
             let far = progress.map(|p| smooth_core::i18n::percent(p.percent));
@@ -1086,7 +1091,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
             };
             ui.out.sprites.push(Sprite { key: key.clone(), r: icon, draw, badge, magnify: true });
             if alert {
-                ui.p.fill(cell(r, edge, 36.0, 34.0), 11.0, c.warn.alpha(0.22));
+                ui.p.fill(cell(r, edge, slot.min(36.0), 30.0), 11.0, c.warn.alpha(0.22));
             }
             if let Some(p) = progress {
                 // The dot grows along a line below it, or next to it from the bottom up. It comes first, since each goes
@@ -1122,21 +1127,21 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
         });
     }
     if n < tasks.len() {
-        f.add(SLOT, |ui, r| {
+        f.add(slot, |ui, r| {
             let alert = tasks[n..].iter().any(|t| st.alert(t));
             ui.p.icon(g::MORE, r, 16.0, if alert { c.warn } else { c.dim });
-            ui.spot(cell(r, edge, 36.0, 32.0), tr("More apps"), 11.0, Act::Toggle(What::Widget(Island::Apps)));
+            ui.spot(cell(r, edge, slot.min(36.0), 30.0), tr("More apps"), 11.0, Act::Toggle(What::Widget(Island::Apps)));
         });
     }
     if st.cfg.bar.recycle_bin {
-        f.add(SLOT, |ui, r| {
+        f.add(slot, |ui, r| {
             ui.p.icon(g::DELETE, r, 18.0, c.dim);
-            let s = ui.spot(cell(r, edge, 38.0, 34.0), tr("Recycle Bin"), 11.0, Act::Url(BIN.into()));
+            let s = ui.spot(cell(r, edge, slot - 4.0, 30.0), tr("Recycle Bin"), 11.0, Act::Url(BIN.into()));
             s.alt = Act::Open(What::Menu(Menu::RecycleBin));
             s.tip = st.cfg.bar.labels.then(|| tr("Recycle Bin").into());
         });
     }
-    f.gap(5.0);
+    f.gap(APPS_SIDE);
 }
 
 /// What an agent is up to.
@@ -1827,7 +1832,7 @@ mod tests {
         assert!((4..40).contains(&ctx.apps) && all.iter().all(|(_, r)| r.x >= 0.0 && r.right() <= ctx.w), "{} in {all:?}", ctx.apps);
         let wide = size(&st, &sh, ctx, Island::Apps).0;
         st.cfg.bar.recycle_bin = false;
-        assert_eq!(wide - size(&st, &sh, ctx, Island::Apps).0, SLOT);
+        assert_eq!(wide - size(&st, &sh, ctx, Island::Apps).0, slot(&st));
     }
 
     #[test]
@@ -1885,7 +1890,7 @@ mod tests {
         for size in [Bar::ICON_SIZE_MIN, 18.0, 26.0, Bar::ICON_SIZE_MAX] {
             let big = size * Bar::GROWTH_MAX;
             for edge in Edge::ALL.iter().copied() {
-                let on = edge.turn((SLOT, BAR_HEIGHT));
+                let on = edge.turn((size + 16.0, BAR_HEIGHT));
                 let slot = rect(0.0, 0.0, on.0, on.1);
                 let (icon, dot) = (place(slot, size, edge), mark(slot, edge, 10.0, 16.0));
                 let (icon, dot) = (edge.seat(on, icon), edge.seat(on, dot));
