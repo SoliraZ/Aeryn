@@ -1198,7 +1198,7 @@ impl Default for QuickCfg {
         use Tile::*;
         Self {
             tiles: vec![Network, Bluetooth, Sound, Power, Quiet, Focus, Theme, Screenshot, ColourPicker, NightLight, Cast, Accessibility],
-            percent: false,
+            percent: true,
             all_screens: false,
             chime: false,
             drives: true,

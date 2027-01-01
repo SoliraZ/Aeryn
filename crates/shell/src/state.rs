@@ -191,7 +191,10 @@ pub enum Field {
 pub enum Slide {
     Volume,
     Brightness(isize),
+    /// The volume of one program, on the line of the player.
     App(String),
+    /// The same on a bar of the mixer.
+    Mixer(String),
     Seek,
     Tint,
     Shadows,

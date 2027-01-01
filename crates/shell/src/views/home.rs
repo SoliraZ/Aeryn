@@ -759,6 +759,10 @@ mod tests {
         for s in sliders {
             assert!(s.r.h <= 26.0, "{}: {} high, {} wide", s.label, s.r.h, s.r.w);
         }
+        // The round handle of the volume sits on the line at its value, so the pointer means just what it is over.
+        let line = out.spots.iter().find(|s| matches!(s.act, Act::Slide(Slide::App(_)))).unwrap();
+        let at = |x: f32| crate::input::slid(&Slide::App(String::new()), line.r, false, line.r.x + x);
+        assert_eq!([0.0, 4.0, line.r.w / 2.0, line.r.w].map(at), [0.0, 4.0 / line.r.w, 0.5, 1.0]);
     }
 
     #[test]

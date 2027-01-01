@@ -916,8 +916,7 @@ impl App {
     }
     fn slide(&mut self, s: &Slide, r: Rect, thick: bool, x: f32) {
         let x = if self.leftward(s) { r.x + r.right() - x } else { x };
-        let v = if thick { (x - r.x - r.h / 2.0) / (r.w - r.h) } else { (x - r.x) / r.w };
-        self.slide_to(s, v.clamp(0.0, 1.0));
+        self.slide_to(s, slid(s, r, thick, x));
     }
     pub fn slide_to(&mut self, s: &Slide, v: f32) {
         match s {
@@ -929,7 +928,7 @@ impl App {
                 let _ = self.to.audio.send(audio::Cmd::Volume(v));
                 self.dirty |= topic::SOUND;
             }
-            Slide::App(exe) => {
+            Slide::App(exe) | Slide::Mixer(exe) => {
                 for x in self.st.sound.sessions.iter_mut().filter(|x| x.exe.eq_ignore_ascii_case(exe)) {
                     (x.volume, x.muted) = (v, v <= 0.001);
                 }
@@ -1221,7 +1220,7 @@ impl App {
         match s {
             Slide::Volume => Some(self.st.sound.volume),
             Slide::Brightness(m) => self.st.screens.iter().find(|x| x.monitor == *m).map(|x| x.level),
-            Slide::App(exe) => self.st.sound.sessions.iter().find(|x| x.exe.eq_ignore_ascii_case(exe)).map(|x| x.volume),
+            Slide::App(exe) | Slide::Mixer(exe) => self.st.sound.sessions.iter().find(|x| x.exe.eq_ignore_ascii_case(exe)).map(|x| x.volume),
             _ => None,
         }
     }
@@ -2459,6 +2458,18 @@ fn answer(open: Option<(&What, isize)>, key: &What, here: isize, any: bool) -> A
 /// later only where there is nothing to click.
 fn clicked_again(from: (i32, i32), at: (i32, i32), since: Duration, empty: bool) -> bool {
     !pointer_moved(&mut Some(from), at) && (empty || since < Duration::from_millis(500))
+}
+
+/// The value under the pointer on a slider in `r`. `x` counts from the side it fills up from.
+pub(crate) fn slid(s: &Slide, r: Rect, thick: bool, x: f32) -> f32 {
+    let v = match s {
+        // The bars of the quick settings, and those of the mixer.
+        Slide::Volume | Slide::Brightness(_) if thick => crate::views::quick::bar_value(x - r.x, r.w),
+        Slide::Mixer(_) => crate::views::quick::bar_value(x - r.x, r.w),
+        _ if thick => (x - r.x - r.h / 2.0) / (r.w - r.h),
+        _ => (x - r.x) / r.w,
+    };
+    v.clamp(0.0, 1.0)
 }
 
 #[cfg(test)]

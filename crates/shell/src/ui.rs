@@ -29,6 +29,13 @@ pub mod g {
     pub const NEXT: char = '\u{F8AD}';
     pub const PREV: char = '\u{F8AC}';
     pub const BELL: char = '\u{EA8F}';
+    /// A circle with a dash: nothing gets through.
+    pub const QUIET: char = '\u{ECC9}';
+    /// A dashed frame.
+    pub const SELECTION: char = '\u{EF20}';
+    /// A microphone that is in use, filled.
+    pub const MIC_ON: char = '\u{EC71}';
+    pub const WARNING: char = '\u{E7BA}';
     pub const CALENDAR: char = '\u{E787}';
     pub const ADD: char = '\u{E710}';
     pub const DOWNLOAD: char = '\u{E896}';

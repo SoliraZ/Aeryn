@@ -418,6 +418,20 @@ one of them at most). `core/layout.rs` places them.
   bar looks like in the meantime, or a wide island would jump to and fro.
 - Out in a corner of the screen a click means the island next to it.
 
+## Quick settings
+
+`views/quick.rs`. The main page is laid out once, by `sheet`, for its size and for drawing it, and measures the names under the small tiles:
+a name takes up to two lines, and one with a word that is too long gets smaller letters. Groups are `PAD` apart: wide tiles, the two bars,
+the small tiles (switches first, then those that only lead somewhere, each in the chosen order), drives, notification icons and the last row.
+When that is higher than the screen has room for and the screen is wide enough, small tiles and drives stand in a second column; where that
+is not enough either, the small tiles scroll. The mixer takes the place of the small tiles, so nothing above or below it moves.
+
+The bars of brightness, volume and the mixer are filled as far as their value, with the handle a little before the end of the fill.
+`bar_value` keeps the handle under the pointer, and the very start of a bar is zero.
+
+A state is never said by colour alone: what is on changes its shape as well, and an alert is a triangle, in `Palette::alert`, which needs the
+contrast of a sign only and so stays red where `bad`, made for words, would turn pale.
+
 ## An upright bar
 
 At the left or the right edge the bar is as narrow as it is high elsewhere, and its rows stand below each other. There is one translator for this,

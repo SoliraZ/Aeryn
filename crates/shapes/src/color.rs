@@ -399,6 +399,8 @@ pub struct Palette {
     /// What fields and pickers sit in.
     pub well: Color,
     pub raised: Color,
+    /// The round behind a sign that is off.
+    pub badge: Color,
     /// Under the pointer.
     pub glow: Color,
     pub line: Color,
@@ -425,6 +427,8 @@ pub struct Palette {
     pub good: Color,
     pub warn: Color,
     pub bad: Color,
+    /// The same for a sign or an outline, which need less contrast than words and so stay red.
+    pub alert: Color,
 }
 
 impl Palette {
@@ -525,6 +529,7 @@ impl Palette {
             track: look.track,
             well: look.track,
             raised: look.raised,
+            badge: look.badge,
             glow: if dark { Color::WHITE.alpha(0.065) } else { Color::BLACK.alpha(0.045) },
             line: if dark { Color::WHITE.alpha(0.09) } else { Color::BLACK.alpha(0.08) },
             accent,
@@ -542,6 +547,7 @@ impl Palette {
             good: readable_on(if dark { rgb(0x4ade80) } else { rgb(0x166534) }),
             warn: readable_on(if dark { rgb(0xfbbf24) } else { rgb(0x92400e) }),
             bad: readable_on(look.alert),
+            alert: until(look.alert, if dark { Color::WHITE } else { Color::BLACK }, 3.0, &grounds),
         }
     }
     /// The same for an island of the bar.
@@ -587,6 +593,7 @@ impl Palette {
             track: c.window.mix(c.text, 0.25),
             well: c.window,
             raised: c.window,
+            badge: c.window,
             glow: accent.alpha(0.3),
             line: c.text,
             accent,
@@ -603,6 +610,7 @@ impl Palette {
             good: c.text,
             warn,
             bad: warn,
+            alert: warn,
         }
     }
 }
