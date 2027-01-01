@@ -1063,6 +1063,9 @@ pub fn body(ui: &mut Ui, q: Quick) {
                     ui.p.icon(g::WARNING, i, 24.0, c.alert);
                 } else {
                     disc(ui, i, g::WIFI[(w.signal as usize / 25).clamp(1, 4)], w.connected, None);
+                    // The waves that do not arrive stay faintly, so that a weak one does not look like a dot.
+                    let ink = if w.connected { c.on_accent } else { c.text };
+                    ui.p.icon(g::WIFI[4], i, 19.0, ink.alpha(0.3));
                 }
                 q.cut_left(10.0);
                 if w.secure {
