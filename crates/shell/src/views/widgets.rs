@@ -654,7 +654,11 @@ fn screen(ui: &mut Ui, mut a: Rect) {
         ui.plate(bar, 8.0, c.card);
         let q = rect(bar.x, bar.bottom() - (bar.h * v).max(if v > 0.0 { 8.0 } else { 0.0 }), bar.w, (bar.h * v).max(8.0));
         if v > 0.0 {
-            ui.p.fill(q, 8.0, if d == day { c.accent } else { c.accent.alpha(0.38) });
+            if d == day {
+                ui.lit(q, 8.0);
+            } else {
+                ui.p.fill(q, 8.0, c.fill.alpha(0.38));
+            }
         }
         ui.center(
             weekday_short(d.weekday()).trim_end_matches('.'),

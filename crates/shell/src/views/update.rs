@@ -96,11 +96,19 @@ pub fn draw(ui: &mut Ui) {
         // The button has become as wide as the work is long, and fills up.
         let r = foot;
         let done = r.w * v;
-        for (x, w, back, ink) in [(done, r.w - done, c.track, c.text), (0.0, done, c.accent, c.on_accent)] {
+        for (x, w, on, ink) in [(done, r.w - done, false, c.text), (0.0, done, true, c.on_accent)] {
             ui.p.clip(rect(r.x + x, r.y, w, r.h));
-            ui.p.fill(r, 14.0, back);
+            if on {
+                ui.lit(r, 14.0);
+            } else {
+                ui.p.fill(r, 14.0, c.track);
+            }
             ui.center(label, r, 13.0, 600, ink);
             ui.p.unclip();
+        }
+        // Where the fill ends it needs its edge too.
+        if let Some(edge) = c.fill_edge.filter(|_| v > 0.0 && v < 1.0) {
+            ui.p.fill(rect(r.x + done - 0.75, r.y, 1.5, r.h), 0.0, edge);
         }
         let s = ui.spot(r, label, 14.0, Act::None);
         (s.role, s.value, s.glow) = (Role::Progress, v, None);

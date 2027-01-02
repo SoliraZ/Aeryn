@@ -23,6 +23,8 @@ The first version of Ailune, made from Smooth 0.7.2.
   opaque. In the light theme, very dark colours behind the glass are toned down so that text stays readable, and so are very
   bright ones in the dark with the tint set thinner than usual. The plain background, and panels while Windows saves energy or has transparency off, are nearly opaque.
 - What is chosen is cream in the dark and plum in the light.
+- In the light theme, an orange or yellow accent fills buttons and tiles with a bright orange and dark writing, with a thin darker
+  edge, instead of turning brown.
 - Small grey text, accents and warnings are easier to read, in particular in the light theme.
 - Softer shadows, and hardly any line around the glass.
 - The bar is lower: its islands and the pill at rest are 36 pixels high, and maximised windows get the room.
