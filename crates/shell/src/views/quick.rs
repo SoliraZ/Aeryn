@@ -1154,8 +1154,11 @@ pub fn body(ui: &mut Ui, q: Quick) {
                     f.y -= 4.0;
                     ui.button(f.cut_right(104.0), None, tr("Connect"), Kind::Primary, Act::Submit(Field::WifiPassword));
                     f.cut_right(6.0);
-                    let eye = f.cut_right(34.0).center(34.0, 34.0);
-                    ui.icon_button(eye, if st.wifi_show { g::HIDE } else { g::SEE }, tr("Show password"), Act::ShowPassword).role = Role::Toggle(st.wifi_show);
+                    let eye = f.cut_right(34.0);
+                    let s = ui.icon_button(eye, if st.wifi_show { g::HIDE } else { g::SEE }, tr("Show password"), Act::ShowPassword);
+                    s.role = Role::Toggle(st.wifi_show);
+                    // A round lights up; all of its place can be clicked.
+                    s.face = Some((eye.center(34.0, 34.0), 17.0));
                     f.cut_right(2.0);
                     ui.field(f, Field::WifiPassword, tr("Password"), Some(g::KEY), 13.0);
                 }
