@@ -138,7 +138,7 @@ fn replace(exe: &Path, bytes: &[u8], r: &Release, trial: bool) -> Result<(), Str
     make_room(&old, Duration::from_secs(30));
     swap(&new, exe, &old).map_err(|e| format!("{} {e}", tr("Smooth cannot change its own file:")))?;
     let mut c = Command::new(&old);
-    c.args(["--handover", &std::process::id().to_string(), &r.version.to_string()]).args(trial.then_some("--try"));
+    c.args(["--handover", &std::process::id().to_string(), &r.version.to_string()]).args(if trial { Some("--try") } else { crate::install::to_run() });
     c.creation_flags(CREATE_NEW_PROCESS_GROUP.0 | DETACHED_PROCESS.0).spawn().map(drop).map_err(|e| {
         let _ = std::fs::rename(exe, &new);
         let _ = std::fs::rename(&old, exe);

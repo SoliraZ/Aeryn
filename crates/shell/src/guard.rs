@@ -85,7 +85,7 @@ pub fn watch(pid: u32) {
     put_back();
     let row = end.and_then(|(code, lived)| again(code, lived, before));
     if let (Some(row), false, Ok(exe)) = (row, running(), std::env::current_exe()) {
-        let _ = Command::new(exe).env(CRASHES, row.to_string()).spawn();
+        let _ = Command::new(exe).args(crate::install::to_run()).env(CRASHES, row.to_string()).spawn();
         return;
     }
     // Explorer itself may be down, or just starting. Wait until there is a taskbar to give back.
@@ -102,7 +102,8 @@ fn name() -> HSTRING {
     let id = util::data_dir().to_string_lossy().to_lowercase().bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
     HSTRING::from(format!("Local\\AiluneShell-{id:016x}"))
 }
-fn running() -> bool {
+/// Whether any copy is using this data folder.
+pub fn running() -> bool {
     unsafe { OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, &name()).map(|m| CloseHandle(m)).is_ok() }
 }
 /// `true` when this is the only instance using this data folder.
