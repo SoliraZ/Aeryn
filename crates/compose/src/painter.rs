@@ -2,6 +2,7 @@
 //! All coordinates are device-independent pixels.
 use crate::gfx::Gfx;
 use crate::reading::{reads_rtl, shown, text_direction};
+use crate::svg::Seg;
 use smooth_shapes::color::Color;
 use smooth_shapes::tokens::FONT;
 use smooth_shapes::{rect, Rect};
@@ -348,7 +349,16 @@ pub struct Painter<'a> {
     mirrored: bool,
     /// Texts keep the digits they have.
     verbatim: Cell<bool>,
+    signs: Cell<Option<Signs>>,
 }
+
+/// The drawing, in SVG, of those glyphs that are not taken from the icon font.
+pub type Signs = fn(char) -> Option<&'static str>;
+
+/// Their box, of which a sign leaves a little free on every side.
+const VIEW_BOX: f32 = 256.0;
+/// How much larger than the em of the icon font that box is drawn, for the two to look alike.
+const SIGN: f32 = 1.15;
 
 fn c(v: Color) -> D2D1_COLOR_F {
     D2D1_COLOR_F { r: v.r, g: v.g, b: v.b, a: v.a }
@@ -366,7 +376,7 @@ impl<'a> Painter<'a> {
             dc.SetTransform(&base);
             dc.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
         }
-        Self { dc, gfx, base, scale, size, seen: rect(0.0, 0.0, size.0, size.1), clips: vec![], mirrored: false, verbatim: Cell::new(false) }
+        Self { dc, gfx, base, scale, size, seen: rect(0.0, 0.0, size.0, size.1), clips: vec![], mirrored: false, verbatim: Cell::new(false), signs: Cell::new(None) }
     }
     /// Lay everything out from right to left. Who draws goes on counting from the left; only here it is turned around.
     /// Pictures, rings and the letters themselves stay as they are.
@@ -608,18 +618,78 @@ impl<'a> Painter<'a> {
     pub fn height(&self, s: &str, size: f32, weight: u16, w: f32) -> f32 {
         self.gfx.shared.measured(s, size, weight, Some(w), self.zero()).1
     }
-    /// A glyph from the system icon font, centred in `a`.
+    /// From here on, glyphs that `signs` has a drawing for are drawn with it.
+    pub fn draw_signs(&self, signs: Signs) {
+        self.signs.set(Some(signs));
+    }
+    /// A drawing of paths, filled, in a square of `side` around the middle of `a`.
+    fn drawing(&self, svg: &str, a: Rect, side: f32, b: &ID2D1SolidColorBrush) {
+        let a = self.at(a);
+        // On a whole pixel, so that what is straight in it stays sharp.
+        let snap = |v: f32| (v * self.scale).round() / self.scale;
+        let (x, y, k) = (snap(a.cx() - side / 2.0), snap(a.cy() - side / 2.0), side / VIEW_BOX);
+        let at = |p: (f32, f32)| v2(x + p.0 * k, y + p.1 * k);
+        let geometry = self.path(|s| unsafe {
+            // As SVG does it: a hole is what is drawn the other way round.
+            s.SetFillMode(D2D1_FILL_MODE_WINDING);
+            let mut open = false;
+            let mut start = (0.0, 0.0);
+            for seg in crate::svg::paths(svg).flat_map(crate::svg::outline) {
+                // What follows a closed figure without a move begins where that one did.
+                if !open && !matches!(seg, Seg::Move(_) | Seg::Close) {
+                    s.BeginFigure(at(start), D2D1_FIGURE_BEGIN_FILLED);
+                    open = true;
+                }
+                match seg {
+                    Seg::Move(p) => {
+                        if open {
+                            s.EndFigure(D2D1_FIGURE_END_CLOSED);
+                        }
+                        s.BeginFigure(at(p), D2D1_FIGURE_BEGIN_FILLED);
+                        (open, start) = (true, p);
+                    }
+                    Seg::Line(p) => s.AddLine(at(p)),
+                    Seg::Cubic(c1, c2, p) => s.AddBezier(&D2D1_BEZIER_SEGMENT { point1: at(c1), point2: at(c2), point3: at(p) }),
+                    Seg::Quad(c, p) => s.AddQuadraticBezier(&D2D1_QUADRATIC_BEZIER_SEGMENT { point1: at(c), point2: at(p) }),
+                    Seg::Arc(radius, turn, large, clockwise, p) => s.AddArc(&D2D1_ARC_SEGMENT {
+                        point: at(p),
+                        size: D2D_SIZE_F { width: radius.0 * k, height: radius.1 * k },
+                        rotationAngle: turn,
+                        sweepDirection: if clockwise { D2D1_SWEEP_DIRECTION_CLOCKWISE } else { D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE },
+                        arcSize: if large { D2D1_ARC_SIZE_LARGE } else { D2D1_ARC_SIZE_SMALL },
+                    }),
+                    Seg::Close => {
+                        if open {
+                            s.EndFigure(D2D1_FIGURE_END_CLOSED);
+                        }
+                        open = false;
+                    }
+                }
+            }
+            if open {
+                s.EndFigure(D2D1_FIGURE_END_CLOSED);
+            }
+        });
+        if let Some(g) = geometry {
+            unsafe { self.dc.FillGeometry(&g, b, None) }
+        }
+    }
+    /// A glyph from the system icon font, or its drawing, centred in `a`.
     pub fn icon(&self, glyph: char, a: Rect, size: f32, col: Color) {
         if !self.sees(a) {
             return;
         }
         let Some(b) = self.brush(col) else { return };
+        let glyph = if self.mirrored { turned(glyph) } else { glyph };
+        if let Some(svg) = self.signs.get().and_then(|signs| signs(glyph)) {
+            return self.drawing(svg, a, size * SIGN, &b);
+        }
         unsafe {
             let sh = &self.gfx.shared;
             let Ok(f) = sh.format(size, 400, Align::Center, false, true, false) else { return };
             let mut buf = [0u16; 2];
             let mut grow = self.at(a).inset(-size, -size);
-            let glyph = match if self.mirrored { turned(glyph) } else { glyph } {
+            let glyph = match glyph {
                 '\u{eea0}' if sh.old_icons => '\u{e7f1}',
                 '\u{ed1a}' if sh.old_icons => '\u{e7b3}',
                 g => g,
@@ -693,6 +763,7 @@ impl<'a> Painter<'a> {
         // Things may stick out of `r`, so only the outer limits count.
         p.seen = self.seen.offset(-r.x, -r.y);
         p.mirrored = self.mirrored;
+        p.signs.set(self.signs.get());
         draw(&mut p);
         drop(p);
         unsafe { self.dc.SetTransform(&self.base) }

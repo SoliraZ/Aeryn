@@ -1,4 +1,5 @@
 //! The bar: the islands and the pill at rest.
+use crate::signs;
 use crate::state::*;
 use crate::ui::*;
 use smooth_compose::painter::Shared;
@@ -429,15 +430,18 @@ pub fn loud(v: f32) -> char {
         _ => g::VOLUME[3],
     }
 }
-pub fn battery_glyph(b: &smooth_platform::power::Battery) -> char {
-    let i = (b.percent as usize + 5) / 10;
-    if b.plugged {
-        g::CHARGING[i.min(10)]
+/// What is beside a battery that is nearly empty, charging or saving power. How full it is shows in the battery itself.
+pub fn battery_sign(b: &smooth_platform::power::Battery) -> Option<char> {
+    let sign = if b.plugged {
+        g::BOLT
+    } else if b.percent <= 10 {
+        g::WARNING
     } else if b.saver {
-        g::SAVER[i.min(10)]
+        g::LEAF
     } else {
-        g::BATTERY[i.min(10)]
-    }
+        return None;
+    };
+    Some(signs::solid(sign))
 }
 
 /// What stands out about a battery. `rest` is for one that is simply there.
@@ -668,7 +672,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             };
             if let Some(w) = st.weather.as_ref().filter(|_| st.cfg.status.shows(Symbol::Weather)) {
                 chunk(f, tr("Weather"), degrees(st, w.temp), None, Act::Toggle(What::Weather), &mut |f| {
-                    f.text(sky_glyph(w.sky, w.day), 14.0, 400, c.text);
+                    f.icon(signs::sky(w.sky, w.day), 15.0, c.text);
                     f.step(5.0);
                     f.text(&degrees(st, w.temp), 13.0, 600, c.text);
                 });
@@ -689,7 +693,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                         f.add(20.0, |ui, r| {
                             let col = device_color(*v, &c);
                             ui.p.ring(r.cx(), r.cy(), 9.0, 2.0, *v as f32 / 100.0, col, c.track);
-                            ui.p.icon(device_glyph(d.kind), r, 9.0, col);
+                            ui.p.icon(signs::solid(device_glyph(d.kind)), r, 9.0, col);
                         });
                     }
                 });
@@ -703,14 +707,19 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                             f.gap(if matches!(shown[n - 1], Symbol::Microphone | Symbol::Camera) { 7.0 } else { 8.0 });
                         }
                         match (s, &st.battery) {
-                            (Symbol::Microphone, _) => f.icon(g::MIC, 13.0, c.warn),
-                            (Symbol::Camera, _) => f.icon(g::CAMERA, 13.0, c.good),
+                            (Symbol::Microphone, _) => f.icon(signs::solid(g::MIC), 13.0, c.warn),
+                            (Symbol::Camera, _) => f.icon(signs::solid(g::CAMERA), 13.0, c.good),
                             // Wi-Fi can stay on in airplane mode, and then nothing else would tell.
-                            (Symbol::Network, _) if st.net.flight => f.icon(g::AIRPLANE, 15.0, c.text),
-                            (Symbol::Network, _) => f.icon(net_glyph(st), 15.0, if st.net.online { c.text } else { c.dim }),
-                            (Symbol::Sound, _) => f.icon(volume_glyph(st), 15.0, if st.sound.muted { c.dim } else { c.text }),
+                            (Symbol::Network, _) if st.net.flight => f.icon(signs::solid(g::AIRPLANE), 15.0, c.text),
+                            (Symbol::Network, _) => f.icon(signs::solid(net_glyph(st)), 15.0, if st.net.online { c.text } else { c.dim }),
+                            (Symbol::Sound, _) => f.icon(signs::solid(volume_glyph(st)), 15.0, if st.sound.muted { c.dim } else { c.text }),
                             (Symbol::Battery, Some(b)) => {
-                                f.icon(battery_glyph(b), 17.0, battery_color(b, &c, c.text));
+                                let color = battery_color(b, &c, c.text);
+                                f.add(25.0, |ui, r| super::quick::capsule(ui, r.center(23.0, 12.0), b.percent, color));
+                                // Never by the colour alone.
+                                if let Some(sign) = battery_sign(b) {
+                                    f.icon(sign, 11.0, color);
+                                }
                                 let low = b.percent <= Status::LOW && !b.plugged;
                                 let number = match st.cfg.status.battery_percent {
                                     Percentage::Always => true,
@@ -868,9 +877,9 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             }
             if all.is_empty() {
                 if f.down {
-                    f.add(24.0, |ui, r| ui.p.icon(g::BOLT, r, 15.0, c.dim));
+                    f.add(24.0, |ui, r| ui.p.icon(signs::solid(g::BOLT), r, 15.0, c.dim));
                 } else {
-                    f.icon(g::BOLT, 14.0, c.dim);
+                    f.icon(signs::solid(g::BOLT), 14.0, c.dim);
                     f.gap(7.0);
                     f.text(tr("AI limits"), 12.5, 400, c.dim);
                 }
@@ -1297,7 +1306,7 @@ fn says(f: &mut Flow, st: &State, ctx: Ctx, what: Pill, wide: f32) {
             (AtRest::Dot, _) => f.add(f.h, |ui, r| ui.p.circle(r.cx(), r.cy(), 3.5, c.accent)),
             (AtRest::Weather, Some(w)) => {
                 f.gap(16.0);
-                f.text(sky_glyph(w.sky, w.day), 16.0, 400, c.text);
+                f.icon(signs::sky(w.sky, w.day), 17.0, c.text);
                 f.gap(8.0);
                 f.text(&degrees(st, w.temp), 13.5, 600, c.text);
                 f.gap(8.0);
@@ -1511,7 +1520,7 @@ fn says(f: &mut Flow, st: &State, ctx: Ctx, what: Pill, wide: f32) {
                     *v
                 }
                 None => {
-                    f.icon(volume_glyph(st), 16.0, c.text);
+                    f.icon(signs::solid(volume_glyph(st)), 16.0, c.text);
                     if st.sound.muted {
                         0.0
                     } else {
@@ -1525,7 +1534,7 @@ fn says(f: &mut Flow, st: &State, ctx: Ctx, what: Pill, wide: f32) {
         Pill::Light => {
             let Some((v, _)) = st.light else { return };
             f.gap(16.0);
-            f.icon(g::SUN, 16.0, c.text);
+            f.icon(signs::solid(g::SUN), 16.0, c.text);
             f.gap(12.0);
             level(f, v, wide);
         }
@@ -1567,7 +1576,7 @@ fn brief(f: &mut Flow, st: &State, what: Pill) {
     let level = |f: &mut Flow, glyph: char, v: f32| {
         f.add(BAR_HEIGHT, |ui, r| {
             ui.p.ring(r.cx(), r.cy(), 14.0, 2.6, v, c.accent, c.track);
-            ui.p.icon(glyph, r, 15.0, c.text);
+            ui.p.icon(signs::solid(glyph), r, 15.0, c.text);
         })
     };
     let sign = |f: &mut Flow, glyph: char| f.add(BAR_HEIGHT, |ui, r| ui.p.icon(glyph, r, 17.0, c.dim));
@@ -1575,7 +1584,7 @@ fn brief(f: &mut Flow, st: &State, what: Pill) {
         Pill::Idle => match (st.cfg.pill.at_rest, &st.weather) {
             (AtRest::Weather, Some(w)) => {
                 f.gap(8.0);
-                f.text(sky_glyph(w.sky, w.day), 16.0, 400, c.text);
+                f.icon(signs::sky(w.sky, w.day), 17.0, c.text);
                 f.gap(1.0);
                 f.text(&degrees(st, w.temp), 13.5, 600, c.text);
                 f.gap(9.0);
@@ -1630,13 +1639,13 @@ fn brief(f: &mut Flow, st: &State, what: Pill) {
             f.add(28.0, |ui, r| {
                 ui.p.ring(r.cx(), r.cy(), 12.0, 3.0, full, c.accent, c.track);
                 ui.p.icon(
-                    if t.paused.is_some() {
+                    signs::solid(if t.paused.is_some() {
                         g::PAUSE
                     } else if t.focus {
                         g::FOCUS
                     } else {
                         g::TIMER
-                    },
+                    }),
                     r,
                     11.0,
                     c.dim,
@@ -2069,13 +2078,16 @@ mod tests {
         let c = State::new(Default::default(), plain()).pal;
         let look = |percent, charging, plugged, saver| {
             let b = smooth_platform::power::Battery { percent, charging, plugged, saver, minutes: None };
-            (battery_glyph(&b), battery_color(&b, &c, c.text))
+            (battery_sign(&b), battery_color(&b, &c, c.text))
         };
-        assert_eq!(look(48, false, false, false), (g::BATTERY[5], c.text));
-        assert_eq!(look(62, true, true, false), (g::CHARGING[6], c.good));
-        assert_eq!(look(100, false, true, false), (g::CHARGING[10], c.text), "full and plugged in all day is no news");
-        assert_eq!(look(18, false, false, true), (g::SAVER[2], c.warn));
-        assert_eq!(look(8, false, false, true), (g::SAVER[1], c.bad), "nearly empty counts for more");
+        assert_eq!(look(48, false, false, false), (None, c.text));
+        let (bolt, leaf) = (Some(signs::solid(g::BOLT)), Some(signs::solid(g::LEAF)));
+        assert_eq!(look(62, true, true, false), (bolt, c.good));
+        assert_eq!(look(100, false, true, false), (bolt, c.text), "full and plugged in all day is no news");
+        assert_eq!(look(18, false, false, true), (leaf, c.warn));
+        let warning = Some(signs::solid(g::WARNING));
+        assert_eq!(look(8, false, false, true), (warning, c.bad), "nearly empty counts for more");
+        assert_eq!(look(10, false, false, false), (warning, c.bad));
     }
     #[test]
     fn app_titles_move_as_keyed_label_sprites() {

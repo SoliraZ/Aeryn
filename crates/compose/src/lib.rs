@@ -8,6 +8,7 @@ pub mod parts;
 pub mod play;
 pub mod reading;
 mod springs;
+mod svg;
 pub mod thumbs;
 
 pub use gfx::{Gfx, Layer};

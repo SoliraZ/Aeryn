@@ -299,7 +299,9 @@ that one, because Google does not want other programs to.
 ## Licence
 
 The program is free software under the [GNU GPL, version 3](LICENSE). `motion`, `shapes` and `compose` can be used in anything, under
-MIT or Apache 2.0. Weather data by [Open-Meteo](https://open-meteo.com), CC BY 4.0.
+MIT or Apache 2.0. Weather data by [Open-Meteo](https://open-meteo.com), CC BY 4.0. The signs of quick settings and of the bar
+are [Phosphor Icons](https://phosphoricons.com), copyright (c) 2023 Phosphor Icons, under the
+[MIT licence](crates/shell/res/phosphor/LICENSE).
 
 Ailune is made from Smooth by the Smooth contributors, under the same licences; their copyright stays theirs. The source of every
 release is the one of its tag in this repository.
