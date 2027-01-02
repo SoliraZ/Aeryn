@@ -560,7 +560,12 @@ fn tray(f: &mut Flow, st: &State, ctx: Ctx) {
         });
     }
     for &i in &pins[..visible] {
-        f.add(32.0, |ui, r| super::quick::tray_icon(ui, i, r.center(32.0, 32.0)));
+        f.add(32.0, |ui, r| {
+            super::quick::tray_icon(ui, i, r.center(32.0, 32.0));
+            // It lights up as deep as its neighbours.
+            let q = 11.0 * st.cfg.look.corners / 100.0;
+            ui.out.spots.last_mut().unwrap().face = Some((cell(r, edge, 32.0, 30.0), q));
+        });
     }
     if visible < pins.len() && !arrow {
         f.add(36.0, |ui, r| {
@@ -596,8 +601,11 @@ fn desks(f: &mut Flow, st: &State) {
                 // It keeps its identity, so it stretches when it becomes the one that is shown.
                 return ui.out.sprites.push(Sprite { key: format!("desk:{}", d.id), r: cell(r, edge, w, 7.0), draw: Drawn::Dot(col), badge: None, magnify: false });
             }
+            // The number is on a round, so that is what lights up.
+            let round = r.center(22.0, 22.0);
+            ui.out.spots.last_mut().unwrap().face = Some((round, 11.0));
             if on {
-                ui.lit(r.center(22.0, 22.0), 11.0);
+                ui.lit(round, 11.0);
             }
             ui.center(&(n + 1).to_string(), r, 12.0, 600, if on { c.on_accent } else { c.dim });
         });
@@ -1103,6 +1111,8 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
             let alert = st.alert(t);
             let open = if t.windows.is_empty() || key != t.id { String::new() } else { comma().to_string() + &plural(t.windows.len() as u64, "window", "windows") };
             let s = ui.spot(cell(all, edge, slot + title - 4.0, 30.0), &format!("{name}{open}"), 11.0, act);
+            // Without a name beside it, the same as what is drawn behind an icon that wants attention.
+            s.face = (title == 0.0).then(|| (cell(r, edge, slot.min(36.0), 30.0), 11.0 * st.cfg.look.corners / 100.0));
             s.alt = menu;
             let progress = st.progress(t);
             let far = progress.map(|p| smooth_core::i18n::percent(p.percent));
@@ -1169,6 +1179,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
         f.add(slot, |ui, r| {
             ui.p.icon(g::DELETE, r, 18.0, c.dim);
             let s = ui.spot(cell(r, edge, slot - 4.0, 30.0), tr("Recycle Bin"), 11.0, Act::Url(BIN.into()));
+            s.face = Some((cell(r, edge, slot.min(36.0), 30.0), 11.0 * st.cfg.look.corners / 100.0));
             s.alt = Act::Open(What::Menu(Menu::RecycleBin));
             s.tip = st.cfg.bar.labels.then(|| tr("Recycle Bin").into());
         });
@@ -1742,7 +1753,7 @@ pub fn code(ui: &mut Ui) {
     let c = ui.c;
     let mut a = ui.p.area().inset(22.0, 20.0);
     let mut head = a.cut_top(22.0);
-    ui.icon_button(head.cut_right(24.0), g::CLOSE, tr("Close"), Act::Close);
+    ui.icon_button(head.cut_right(24.0).center(24.0, 24.0), g::CLOSE, tr("Close"), Act::Close);
     ui.p.icon(g::KEY, head.cut_left(18.0), 14.0, c.dim);
     head.cut_left(8.0);
     ui.text(&tr("Code from {}").replace("{}", &k.from), head, 13.0, 400, c.dim);

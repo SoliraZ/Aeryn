@@ -25,6 +25,7 @@ The first version of Ailune, made from Smooth 0.7.2.
   opaque. In the light theme, very dark colours behind the glass are toned down so that text stays readable, and so are very
   bright ones in the dark with the tint set thinner than usual. The plain background, and panels while Windows saves energy or has transparency off, are nearly opaque.
 - What is chosen is cream in the dark and plum in the light.
+- What lights up under the pointer, and the frame of the keyboard, have the shape of what you see: the pill without its name.
 - Quick settings and the bar have new icons, rounder, filled when something is on. The battery on the bar shows how full it is
   like the one in quick settings, with a bolt while charging and a leaf while saving power.
 - In the light theme, an orange or yellow accent fills buttons and tiles with a bright orange and dark writing, with a thin darker

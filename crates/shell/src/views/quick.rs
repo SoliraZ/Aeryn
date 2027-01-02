@@ -401,23 +401,26 @@ fn head(ui: &mut Ui, a: &mut Rect, title: &str, on: Option<(bool, Act)>) {
     h.cut_left(8.0);
     if let Some((on, act)) = on {
         let r = h.cut_right(48.0);
-        switch(ui, r.center(48.0, 28.0), on);
-        ui.spot(r.center(48.0, 28.0), title, 14.0, act).role = Role::Toggle(on);
+        let r = r.center(48.0, 28.0);
+        let q = switch(ui, r, on);
+        ui.spot(r, title, q, act).role = Role::Toggle(on);
     }
     ui.text(title, h, 17.0, 600, c.text);
 }
 
-/// Round when off, squarer and with a check when on.
-fn switch(ui: &Ui, r: Rect, on: bool) {
+/// Round when off, squarer and with a check when on. Returns how round it is.
+fn switch(ui: &Ui, r: Rect, on: bool) -> f32 {
     let c = ui.c;
     if on {
         ui.lit(r, 10.0);
         let knob = rect(r.right() - 23.0, r.y + 5.0, 18.0, 18.0);
         ui.p.fill(knob, 6.0, c.on_accent);
         ui.p.icon(g::CHECK, knob, 11.0, c.fill);
+        10.0
     } else {
         ui.plate(r, 14.0, c.track);
         ui.p.circle(r.x + 14.0, r.cy(), 9.0, c.dim);
+        14.0
     }
 }
 
@@ -484,7 +487,9 @@ fn wide(ui: &mut Ui, r: Rect, t: Tile, glyph: char, title: &str, sub: &str, on: 
     if let Some(m) = more {
         let b = a.cut_right(18.0);
         ui.p.icon(g::RIGHT, b, 11.0, c.dim);
-        ui.spot(rect(b.x - 6.0, r.y, r.right() - b.x + 6.0, r.h), &pair(title, tr("more")), 22.0, m);
+        // The sign has no shape of its own: a round around it lights up, not the end of the tile.
+        let round = b.center(28.0, 28.0);
+        ui.spot(rect(b.x - 6.0, r.y, r.right() - b.x + 6.0, r.h), &pair(title, tr("more")), 14.0, m).face = Some((round, 14.0));
     }
     ui.text(title, rect(a.x, a.cy() - 17.0, a.w, 18.0), 13.5, 600, c.text);
     ui.text(sub, rect(a.x, a.cy() + 1.0, a.w, 16.0), 12.0, 400, c.dim);
@@ -495,15 +500,20 @@ fn small(ui: &mut Ui, r: Rect, t: Tile, glyph: char, label: &str, on: Option<boo
     let c = ui.c;
     let lit = on == Some(true);
     let mut a = r;
+    // What lights up is the pill, without the name.
+    let face;
     if leads(t) {
-        ui.p.icon(glyph, a.cut_top(22.0), 20.0, c.text);
-        a.cut_top(6.0);
+        // There is no pill: a low one of the same width takes the sign in its middle.
+        face = (rect(r.x, r.y, r.w, 28.0), 14.0);
+        ui.p.icon(glyph, rect(a.x, a.y + 3.0, a.w, 22.0), 20.0, c.text);
+        a.cut_top(28.0);
     } else {
         let pill = a.cut_top(50.0);
+        face = (pill, if lit { 16.0 } else { 25.0 });
         if lit {
-            ui.lit(pill, 16.0);
+            ui.lit(pill, face.1);
         } else {
-            ui.plate(pill, 25.0, c.card);
+            ui.plate(pill, face.1, c.card);
         }
         ui.p.icon(if lit { signs::solid(glyph) } else { glyph }, pill, 20.0, if lit { c.on_accent } else { c.text });
         a.cut_top(7.0);
@@ -514,7 +524,8 @@ fn small(ui: &mut Ui, r: Rect, t: Tile, glyph: char, label: &str, on: Option<boo
     let (weight, ink) = if lit { (600, c.text) } else { (400, c.dim) };
     let style = TextStyle { size, weight, align: Align::Center, color: ink, wrap: lines > 1 };
     ui.p.text(label, rect(a.x - 3.0, a.y, room, lines as f32 * LINE), style);
-    let s = ui.spot(r, if t == Tile::Quiet { tr("Do not disturb") } else { label }, 18.0, act);
+    let s = ui.spot(r, if t == Tile::Quiet { tr("Do not disturb") } else { label }, face.1, act);
+    s.face = Some(face);
     s.alt = page(t);
     if let Some(v) = on {
         s.role = Role::Toggle(v);
@@ -692,6 +703,7 @@ fn bar(ui: &mut Ui, r: Rect, v: f32, glyph: char, name: &str, value: &str, slide
     let s = ui.spot(r, name, 17.0, Act::Slide(slide));
     s.role = Role::Slider;
     s.glow = None;
+    s.face = Some((r, 17.0));
     s.value = v;
     ui.out.spots.len() - 1
 }
@@ -1080,11 +1092,15 @@ pub fn body(ui: &mut Ui, q: Quick) {
                 if failed {
                     ui.p.stroke(card, 20.0, 1.5, c.alert);
                 }
+                let whole = card;
                 let r = card.cut_top(ROW);
                 let act = click(st, w);
                 let joining = act.is_none();
                 if let Some(act) = act {
-                    ui.spot(r, &w.ssid, 20.0, act).role = Role::Radio(w.connected);
+                    let s = ui.spot(r, &w.ssid, 20.0, act);
+                    s.role = Role::Radio(w.connected);
+                    // With buttons below, the card is what is seen, not the row in it.
+                    s.face = Some((whole, 20.0));
                 }
                 let mut q = r.inset(8.0, 0.0);
                 let i = q.cut_left(42.0).center(42.0, 42.0);
@@ -1139,7 +1155,10 @@ pub fn body(ui: &mut Ui, q: Quick) {
                     ui.button(f.cut_right(104.0), None, tr("Connect"), Kind::Primary, Act::Submit(Field::WifiPassword));
                     f.cut_right(6.0);
                     let eye = f.cut_right(34.0);
-                    ui.icon_button(eye, if st.wifi_show { g::HIDE } else { g::SEE }, tr("Show password"), Act::ShowPassword).role = Role::Toggle(st.wifi_show);
+                    let s = ui.icon_button(eye, if st.wifi_show { g::HIDE } else { g::SEE }, tr("Show password"), Act::ShowPassword);
+                    s.role = Role::Toggle(st.wifi_show);
+                    // A round lights up; all of its place can be clicked.
+                    s.face = Some((eye.center(34.0, 34.0), 17.0));
                     f.cut_right(2.0);
                     ui.field(f, Field::WifiPassword, tr("Password"), Some(g::KEY), 13.0);
                 }
@@ -1273,7 +1292,7 @@ fn sessions(ui: &mut Ui, mut a: Rect) {
         } else {
             ui.picture(&IconRef::App(s.exe.clone()), i.center(30.0, 30.0));
         }
-        ui.spot(i, &format!("{} {name}", if s.muted { tr("Unmute") } else { tr("Mute") }), 14.0, Act::MuteApp(s.exe.clone(), !s.muted)).role = Role::Toggle(s.muted);
+        ui.spot(i, &format!("{} {name}", if s.muted { tr("Unmute") } else { tr("Mute") }), 21.0, Act::MuteApp(s.exe.clone(), !s.muted)).role = Role::Toggle(s.muted);
         r.cut_left(10.0);
         let mut top = r.cut_top(18.0);
         let value = if s.muted { tr("Muted").to_string() } else { percent(s.volume) };
@@ -1295,6 +1314,7 @@ fn sessions(ui: &mut Ui, mut a: Rect) {
         let s = ui.spot(line, &name, 0.0, Act::Slide(Slide::Mixer(s.exe.clone())));
         s.role = Role::Slider;
         s.glow = None;
+        s.face = Some((line, 8.0));
         s.value = v;
     }
 }
@@ -1379,6 +1399,68 @@ mod tests {
         let (area, whole) = out.body.unwrap();
         let list = easel.draw(&st, ctx, (area.w, whole), |ui| body(ui, Quick::Main));
         assert!(area.h < whole && list.spots.last().unwrap().r.bottom() == whole);
+    }
+
+    /// What lights up has the corners and the sides of what is painted there, and never takes in the name below it.
+    #[test]
+    fn what_lights_up_is_what_is_drawn() {
+        use crate::ui::tests::{screen, state, Easel};
+        let easel = Easel::new();
+        let mut st = state();
+        st.cfg.quick.tiles = Tile::ALL.to_vec();
+        st.battery = Some(smooth_platform::power::Battery { percent: 78, charging: false, plugged: false, saver: false, minutes: None });
+        st.night = Some(true);
+        let mut icon = smooth_platform::tray::Icon::default();
+        icon.pin_key = "app".into();
+        icon.image = Some(std::sync::Arc::new(smooth_platform::image::Pixels { w: 1, h: 1, bgra: vec![0; 4] }));
+        st.tray.push(icon);
+        let ctx = screen(1080.0);
+        let (w, h) = size(&st, &easel.gfx.shared, ctx, Quick::Main);
+        let (wide, high) = (w as u32, h as u32);
+        let mut out = Default::default();
+        let pixels = easel.gfx.offscreen(wide, high, 1.0, |p| {
+            p.inner(rect(0.0, 0.0, w, h), |p| {
+                let mut ui = Ui::new(p, &st, ctx);
+                draw(&mut ui, Quick::Main);
+                out = ui.done();
+            })
+        });
+        let pixels = pixels.unwrap();
+        let painted = |x: f32, y: f32| pixels[(y as u32 * wide + x as u32) as usize * 4 + 3] > 0;
+
+        let more = pair("", tr("more"));
+        let bare = |s: &Spot| [tr("Power"), tr("Settings"), tr("Lock")].contains(&s.label.as_str()) && s.r.w == 36.0 || s.label.ends_with(&more);
+        let leading: Vec<&str> = Tile::ALL.iter().filter(|t| leads(**t)).map(|t| tile(*t).1).collect();
+        let mut seen = (0, 0);
+        for s in &out.spots {
+            let Some((r, q)) = s.highlight() else { continue };
+            assert!(r.x >= s.r.x - 5.0 && r.right() <= s.r.right() + 5.0 && r.y >= s.r.y && r.bottom() <= s.r.bottom(), "{} reaches out of what can be clicked", s.label);
+            if leading.contains(&s.label.as_str()) {
+                // No pill is painted: the shape takes the sign and stops where the name begins.
+                assert_eq!((r.y, r.h, r.w, q), (s.r.y, 28.0, s.r.w, 14.0), "{}", s.label);
+                seen.1 += 1;
+                continue;
+            }
+            if bare(s) {
+                assert!(r.w == r.h && q == r.w / 2.0, "{} lights up as a round", s.label);
+                continue;
+            }
+            let on_sides = [(r.cx(), r.y, 0.0, 1.0), (r.cx(), r.bottom(), 0.0, -1.0), (r.x, r.cy(), 1.0, 0.0), (r.right(), r.cy(), -1.0, 0.0)];
+            for (x, y, dx, dy) in on_sides {
+                assert!(painted(x + 1.5 * dx, y + 1.5 * dy), "{}: {r:?} is larger than what is drawn", s.label);
+                assert!(!painted(x - 2.0 * dx, y - 2.0 * dy), "{}: {r:?} is smaller than what is drawn", s.label);
+            }
+            // On the diagonal the arc is this far in from both sides.
+            let d = q * (1.0 - std::f32::consts::FRAC_1_SQRT_2);
+            for (x, y, dx, dy) in [(r.x, r.y, 1.0, 1.0), (r.right(), r.y, -1.0, 1.0), (r.x, r.bottom(), 1.0, -1.0), (r.right(), r.bottom(), -1.0, -1.0)] {
+                assert!(painted(x + (d + 1.5) * dx, y + (d + 1.5) * dy), "{}: corners rounder than {q}", s.label);
+                assert!(!painted(x + (d - 1.5) * dx, y + (d - 1.5) * dy), "{}: corners less round than {q}", s.label);
+            }
+            seen.0 += 1;
+        }
+        // Wide tiles, small ones that switch, the mixer and the icon in the background; and all that lead further.
+        let switches = Tile::ALL.iter().filter(|t| !leads(**t)).count();
+        assert!(seen.0 >= switches + 2 && seen.1 == leading.len(), "{seen:?}");
     }
 
     #[test]

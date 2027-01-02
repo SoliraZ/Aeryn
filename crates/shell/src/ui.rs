@@ -136,6 +136,8 @@ pub struct Spot {
     pub role: Role,
     /// Corner radius of the hover highlight; `None`: no highlight.
     pub glow: Option<f32>,
+    /// What is drawn there and its corner radius, where that is not all that can be clicked.
+    pub face: Option<(Rect, f32)>,
     /// A slider's value.
     pub value: f32,
     /// Shown in a bubble while hovering.
@@ -146,6 +148,17 @@ pub struct Spot {
     pub take: Option<u64>,
     /// The sprite that gives way when this is pressed.
     pub pic: Option<String>,
+}
+
+impl Spot {
+    /// The shape the keyboard frame goes around: the one that is drawn.
+    pub fn outline(&self) -> (Rect, f32) {
+        self.face.unwrap_or((self.r, self.glow.unwrap_or(10.0)))
+    }
+    /// The shape that lights up under the pointer and the finger, if any does.
+    pub fn highlight(&self) -> Option<(Rect, f32)> {
+        self.glow.map(|_| self.outline())
+    }
 }
 
 /// A picture that keeps its identity between redraws, so it can glide to its new place.
@@ -262,7 +275,10 @@ impl Out {
     /// The same on a page of width `w` that is laid out from right to left.
     fn mirror(&mut self, w: f32) {
         let flip = |r: &mut Rect| *r = r.mirror(w);
-        self.spots.iter_mut().for_each(|s| flip(&mut s.r));
+        for s in &mut self.spots {
+            flip(&mut s.r);
+            s.face.iter_mut().for_each(|f| flip(&mut f.0));
+        }
         self.sprites.iter_mut().for_each(|s| flip(&mut s.r));
         self.thumbs.iter_mut().for_each(|t| flip(&mut t.1));
         self.edits.iter_mut().for_each(|e| flip(&mut e.1));
@@ -377,6 +393,7 @@ impl<'a, 'p> Ui<'a, 'p> {
             detail: String::new(),
             role: Role::Button,
             glow: Some(glow),
+            face: None,
             value: 0.0,
             tip: None,
             drag: None,
@@ -445,6 +462,7 @@ impl<'a, 'p> Ui<'a, 'p> {
         let s = self.spot(r, label, q, Act::Slide(slide));
         s.role = Role::Slider;
         s.glow = None;
+        s.face = Some((r, q));
         s.value = v;
         s
     }
@@ -483,6 +501,7 @@ impl<'a, 'p> Ui<'a, 'p> {
         let s = self.spot(r, placeholder, 14.0, Act::Field(f));
         s.role = Role::Field;
         s.glow = None;
+        s.face = Some((r, q));
         // A plus adds what was typed, like Enter. An input method has to finish its word first.
         if glyph == Some(g::ADD) && self.st.drafts.get(&f).is_some_and(|t| !t.text.trim().is_empty() && !t.composing()) {
             let side = r.h - 8.0;

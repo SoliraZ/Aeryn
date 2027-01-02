@@ -163,6 +163,9 @@ A view is a function `fn(&mut Ui)`. It draws itself and, in the same pass, recor
 accessible name, and things that must move (progress, wave, caret, running text). The record is then used for hit
 testing, keyboard focus, hover frames and screen readers. There is no tree of widgets that could disagree with the picture.
 
+A spot can take clicks on more than is painted, such as a small tile with its name below. What lights up and what the keyboard
+frames is then the painted shape alone (`Spot::face`), with its corners.
+
 Everything that changes has a topic (a bit). A message sets bits, and a surface repaints if it cares about one of them. Long lists are
 painted in strips, only near what is visible.
 
