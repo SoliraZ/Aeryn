@@ -892,14 +892,15 @@ impl Marks<'_> {
             }
         };
         for s in named(self.hover) {
-            let Some(q) = s.glow else { continue };
+            let Some((r, q)) = s.highlight() else { continue };
             match pal.edge {
-                Some(_) => p.stroke(s.r.inset(1.0, 1.0), q - 1.0, 2.0, pal.accent),
-                None => p.fill(s.r, q, pal.glow),
+                Some(_) => p.stroke(r.inset(1.0, 1.0), q - 1.0, 2.0, pal.accent),
+                None => p.fill(r, q, pal.glow),
             }
         }
         for s in named(self.focus) {
-            p.stroke(s.r.inset(1.0, 1.0), s.glow.unwrap_or(10.0) - 1.0, 2.0, pal.text);
+            let (r, q) = s.outline();
+            p.stroke(r.inset(1.0, 1.0), q - 1.0, 2.0, pal.text);
         }
     }
 }
