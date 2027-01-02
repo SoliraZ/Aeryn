@@ -32,9 +32,10 @@ use windows::core::Result;
 use windows::Win32::System::WinRT::*;
 
 /// `what out.png [light] [contrast] [12h] [many] [en|pl|ru|…] [scale=1.5] [screen=1366x768] [scroll=300] [open=home] [set=status.seconds=true] [wall=picture.jpg] [accent=#rrggbb]
-/// [glass] [behind=picture.png]`
+/// [glass] [behind=picture.png] [hover=Quiet|all] [focus=Quiet|all]`
 /// `glass` lays the picture out sharp and draws under every panel what its glass would show of it, blurred; `behind` is
 /// then what is on the screen behind the panels, such as a window in front of the wallpaper.
+/// `hover` and `focus` light and frame the buttons of that name, as the pointer and the keyboard would; `all`: every one.
 /// With an accent the picture is used as it is, so that several views can be put back into one scene. `open`: what is to
 /// be open beside the whole bar, or what its pill tells.
 pub fn run(args: &[String]) -> Result<()> {
@@ -110,10 +111,11 @@ pub fn run(args: &[String]) -> Result<()> {
         }
         let out = args.get(1).cloned().unwrap_or("out.png".into());
         let scene = has("glass").then(|| (val("wall"), val("behind").or(val("wall"))));
+        let marks = Marks { hover: val("hover"), focus: val("focus") };
         // The first pass finds out which pictures are needed.
         for _ in 0..2 {
             gfx.shared.cut();
-            let (w, h, px) = paint(&gfx, &st, &list, open.as_ref(), screen, scale, scroll, scene)?;
+            let (w, h, px) = paint(&gfx, &st, &list, open.as_ref(), screen, scale, scroll, scene, marks)?;
             let wanted: Vec<String> = st.wanted.borrow_mut().drain().collect();
             for k in wanted {
                 let i = crate::icons::load(&k, None).map(|p| Bitmap::new(p.w, p.h, p.bgra));
@@ -872,13 +874,45 @@ fn pane(p: &mut Painter, st: &State, scene: Option<&Scene>, r: Rect, radius: f32
     p.fill_slant(r, radius, &stops);
 }
 
+/// Which buttons are shown as pointed at, and which as having the keyboard.
+#[derive(Clone, Copy, Default)]
+pub struct Marks<'a> {
+    hover: Option<&'a str>,
+    focus: Option<&'a str>,
+}
+
+impl Marks<'_> {
+    fn draw(self, p: &Painter, pal: &Palette, spots: &[Spot]) {
+        let named = |name: Option<&str>| {
+            let all: Vec<&Spot> = spots.iter().filter(|s| name.is_some_and(|n| n == "all" || s.label == n)).collect();
+            // A wide tile also says how things stand, after its name.
+            match name {
+                Some(n) if all.is_empty() => spots.iter().filter(|s| s.label.starts_with(n)).take(1).collect(),
+                _ => all,
+            }
+        };
+        for s in named(self.hover) {
+            let Some(q) = s.glow else { continue };
+            match pal.edge {
+                Some(_) => p.stroke(s.r.inset(1.0, 1.0), q - 1.0, 2.0, pal.accent),
+                None => p.fill(s.r, q, pal.glow),
+            }
+        }
+        for s in named(self.focus) {
+            p.stroke(s.r.inset(1.0, 1.0), s.glow.unwrap_or(10.0) - 1.0, 2.0, pal.text);
+        }
+    }
+}
+
 /// One view the way the compositor would show it.
-pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect, scroll: f32) -> Out {
+#[allow(clippy::too_many_arguments)]
+pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect, scroll: f32, marks: Marks) -> Out {
     let mut out = Out::default();
     p.inner(r, |p| {
         let mut ui = Ui::new(p, st, ctx);
         views::draw(&mut ui, w);
         out = ui.done();
+        marks.draw(p, &st.palette(ctx.monitor), &out.spots);
         if let Some((r, q)) = out.ring {
             p.stroke(r, q, 2.0, st.pal.accent);
         }
@@ -921,6 +955,7 @@ pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect, scroll: f3
                     }
                 }
                 let o = ui.done();
+                marks.draw(p, &st.palette(ctx.monitor), &o.spots);
                 if let Some((r, q)) = o.ring {
                     p.stroke(r, q, 2.0, st.pal.accent);
                 }
@@ -951,7 +986,17 @@ fn source(st: &State, sh: &Shared, mut ctx: Ctx, w: &What) -> Rect {
     edge.place(screen, Seat { at: s.at + views::bar::APPS_SIDE + n * views::bar::slot(st), len: views::bar::slot(st), ..s })
 }
 #[allow(clippy::too_many_arguments)]
-fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], open: Option<&What>, screen: (f32, f32), scale: f32, scroll: f32, scene: Option<(Option<&str>, Option<&str>)>) -> Result<(u32, u32, Vec<u8>)> {
+fn paint(
+    gfx: &Rc<Gfx>,
+    st: &State,
+    list: &[What],
+    open: Option<&What>,
+    screen: (f32, f32),
+    scale: f32,
+    scroll: f32,
+    scene: Option<(Option<&str>, Option<&str>)>,
+    marks: Marks,
+) -> Result<(u32, u32, Vec<u8>)> {
     let sh = &gfx.shared;
     let mut ctx = Ctx { apps: 10, monitor: 1, w: screen.0, h: screen.1 };
     let edge = st.cfg.bar.edge;
@@ -996,18 +1041,18 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], open: Option<&What>, screen: 
                     if !whole || edge.turn((r.w, r.h)).1 > smooth_core::tokens::BAR_HEIGHT {
                         glass(p, st, scene.as_ref(), r, views::radius(st, &what, (r.w, r.h)), &what);
                     }
-                    view(p, st, ctx, &what, r, 0.0);
+                    view(p, st, ctx, &what, r, 0.0, marks);
                 }
                 if let Some((r, what)) = &beside {
                     let r = r.offset(cut.0, cut.1);
                     glass(p, st, scene.as_ref(), r, views::radius(st, what, (r.w, r.h)), what);
-                    view(p, st, ctx, what, r, scroll);
+                    view(p, st, ctx, what, r, scroll, marks);
                 }
             }
             Some(x) => {
                 let r = rect(40.0, 40.0, w - 80.0, h - 80.0);
                 glass(p, st, scene.as_ref(), r, views::radius(st, x, (r.w, r.h)), x);
-                view(p, st, ctx, x, r, scroll);
+                view(p, st, ctx, x, r, scroll, marks);
                 if let Some(f) = st.start_folder().filter(|_| *x == What::Start) {
                     let sheet = What::StartFolder(f.id);
                     let (w, h) = views::start::folder_size(st, ctx);
@@ -1015,7 +1060,7 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], open: Option<&What>, screen: 
                     let radius = views::radius(st, &sheet, (w, h));
                     p.fill(folder, radius, st.pal.tint[0].alpha(1.0));
                     glass(p, st, scene.as_ref(), folder, radius, &sheet);
-                    view(p, st, ctx, &sheet, folder, scroll);
+                    view(p, st, ctx, &sheet, folder, scroll, marks);
                 }
             }
         }
