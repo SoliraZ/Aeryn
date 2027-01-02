@@ -16,6 +16,7 @@ use smooth_core::ics::Event;
 use smooth_core::jumps::Group;
 use smooth_core::lyrics::{self, Line};
 use smooth_core::release::{Release, Version};
+use smooth_core::setup::{Do, Step};
 use smooth_core::start::{Folder, StartPins, Tile};
 use smooth_core::stash::{Sort, Stash};
 use smooth_core::store::{OwnEvent, ScreenTime, Todo};
@@ -62,6 +63,8 @@ pub enum What {
     Note,
     Settings(Page),
     Welcome(u8),
+    /// Installing and removing the program, in a window of its own.
+    Setup(Step),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -246,6 +249,8 @@ impl Act {
 #[derive(Clone)]
 pub enum Act {
     None,
+    /// A button of the window that installs and removes.
+    Setup(Do),
     Open(What),
     Toggle(What),
     Close,
