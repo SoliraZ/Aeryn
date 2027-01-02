@@ -841,7 +841,7 @@ fn foot(ui: &mut Ui, mut row: Rect) {
         row.cut_left(14.0);
     }
     if let Some(m) = st.in_use.microphone.first() {
-        ui.p.icon(g::MIC_ON, row.cut_left(16.0), 14.0, c.accent);
+        ui.p.icon(signs::solid(g::MIC_ON), row.cut_left(16.0), 14.0, c.accent);
         row.cut_left(6.0);
         let name = st.app_name(m);
         let whole = tr("{} is listening").replace("{}", &name);
@@ -857,8 +857,10 @@ pub(super) fn capsule(ui: &Ui, r: Rect, percent: u8, col: smooth_core::color::Co
     let radius = (r.h * 0.3).min(9.0);
     let (w, h) = if r.h > 20.0 { (4.0, 11.0) } else { (2.0, 5.0) };
     let nub = r.cut_right(w);
-    ui.plate(r, radius, ui.c.track);
-    ui.p.fill(rect(nub.x, nub.cy() - h / 2.0, w, h), 1.0, ui.c.track);
+    // What is not charged has to show, or an empty battery is none.
+    let rest = ui.c.text.alpha(0.3);
+    ui.plate(r, radius, rest);
+    ui.p.fill(rect(nub.x, nub.cy() - h / 2.0, w, h), 1.0, rest);
     let full = (r.w * f32::from(percent.min(100)) / 100.0).max(3.0);
     ui.p.fill(rect(r.x, r.y, full, r.h), radius, col);
 }
