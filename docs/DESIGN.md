@@ -75,6 +75,12 @@ The lightness of accents and grey words is walked until they are readable, on th
 The tests in `shapes/color.rs` measure that: 4.5 for words, 3 for signs. In the light look the accent often stays under 4.5, so small words use `accent_text`, which falls back to the colour of
 the text.
 
+Quick settings and the bar draw their signs from Phosphor Icons 2.1.1 (`crates/shell/res/phosphor`, the files as published); the
+rest of the program uses the icon font of Windows. A view names a sign with the same constant of `g` either way: on these two
+surfaces the painter is given `signs::of`, which has an outline for the glyph, and `signs::solid` asks for the filled or bold
+form, for what is on. A test holds `signs.rs` to every constant the two use. The painter reads the outlines itself (`compose/svg.rs`),
+in a box a little larger than the em of the font, so that a sign is as large as the glyph it stands in for.
+
 ## One screen
 
 Each monitor has a pair of windows:
