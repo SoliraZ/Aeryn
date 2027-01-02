@@ -784,6 +784,7 @@ mod tests {
     use crate::ui::tests::Easel;
     use std::cell::RefCell;
     use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+    use windows::Win32::Foundation::{LPARAM, WPARAM};
 
     /// Operations that only count how often they were asked for.
     macro_rules! counted {
@@ -940,6 +941,29 @@ mod tests {
         assert_eq!(shown::OPENS.load(SeqCst), 1);
         p.tick(Instant::now() + READ + HANDS_OVER).unwrap();
         assert!(p.quit && shown::OPENS.load(SeqCst) == 1);
+    }
+    counted!(pressed, fine, gone);
+    #[test]
+    fn a_key_that_is_held_answers_once() {
+        let easel = Easel::new();
+        let mut c = Course::new(&pressed::OPS, Step::Confirm { all: false });
+        let mut p = Play::new(stage(&easel, &Step::Confirm { all: false }), &mut c);
+        calm(&mut p);
+        let mut down = |k: VIRTUAL_KEY, was: isize| {
+            while win::next().is_some() {}
+            unsafe { SendMessageW(util::hwnd(p.stage.input), WM_KEYDOWN, Some(WPARAM(k.0 as usize)), Some(LPARAM(1 | was << 30))) };
+            let all: Vec<u16> = std::iter::from_fn(win::next).filter_map(|e| if let Ev::Key(k) = e { Some(k) } else { None }).collect();
+            all.into_iter().for_each(|k| p.key(VIRTUAL_KEY(k)));
+            (p.course.work.is_some(), p.leaves.is_some())
+        };
+        // Held since before the window came, however long ago that is.
+        for k in [VK_RETURN, VK_SPACE, VK_ESCAPE] {
+            assert_eq!(down(k, 1), (false, false), "{k:?}");
+        }
+        assert_eq!(down(VK_RETURN, 0), (true, false), "a new press counts");
+        wait(&mut p);
+        calm(&mut p);
+        assert_eq!(p.course.step, Step::Removed(Data::Kept));
     }
     counted!(answers, fine, |n, all| if n == 0 { Err(Trouble::Open) } else { gone(n, all) });
     #[test]

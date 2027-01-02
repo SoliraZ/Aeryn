@@ -291,7 +291,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             WM_POINTERACTIVATE => return LRESULT(if stands_alone(h) { PA_ACTIVATE } else { PA_NOACTIVATE } as isize),
             WM_KEYDOWN | WM_SYSKEYDOWN => {
                 // Keys consumed by an input method arrive as VK_PROCESSKEY; do not fire shell shortcuts for them.
-                if w.0 as u16 != VK_PROCESSKEY.0 {
+                if w.0 as u16 != VK_PROCESSKEY.0 && !(stands_alone(h) && only_held(w, l)) {
                     push(Ev::Key(w.0 as u16));
                 }
                 // Alt+F4 must reach nobody, F10 must not open a menu.
@@ -605,6 +605,11 @@ pub fn setup((x, y, w, h): (i32, i32, i32, i32), (sx, sy, sw, sh): (i32, i32, i3
 /// One that is open already.
 pub fn setup_there() -> Option<isize> {
     unsafe { FindWindowW(SETUP, None) }.ok().map(id)
+}
+/// A key that answers and is merely still down, perhaps since before this window came. It counts once, however long it is held.
+fn only_held(w: WPARAM, l: LPARAM) -> bool {
+    const WAS_DOWN: isize = 1 << 30;
+    l.0 & WAS_DOWN != 0 && matches!(VIRTUAL_KEY(w.0 as u16), VK_RETURN | VK_SPACE | VK_ESCAPE)
 }
 /// Whether it is a window like those of other programs, with a place on the taskbar.
 fn stands_alone(h: HWND) -> bool {
