@@ -42,10 +42,17 @@ fn copied(exe: &Path) -> PathBuf {
 }
 /// Once nobody needs them any more.
 pub fn clean() {
-    clean_beside(&exe());
+    clean_around(&exe(), crate::setup::busy());
 }
 pub fn clean_beside(exe: &Path) {
-    for f in [new(exe), old(exe), copied(exe)] {
+    clean_around(exe, false);
+}
+/// `busy`: an installation is under way, and what it has copied is still to take its place.
+fn clean_around(exe: &Path, busy: bool) {
+    if !exe.is_absolute() {
+        return;
+    }
+    for f in [Some(new(exe)), Some(old(exe)), (!busy).then(|| copied(exe))].into_iter().flatten() {
         let _ = std::fs::remove_file(f);
     }
 }
@@ -259,6 +266,20 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&exe).unwrap(), "the old one");
         assert!(bring(&dir.join("nothing.exe"), &exe).is_err());
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2, "nothing half done stays");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn leaves_the_copy_of_an_installation_under_way() {
+        let dir = folder("clean");
+        let exe = dir.join("ailune.exe");
+        let left = |busy| {
+            for f in [new(&exe), old(&exe), copied(&exe)] {
+                std::fs::write(f, "some").unwrap();
+            }
+            clean_around(&exe, busy);
+            [new(&exe), old(&exe), copied(&exe)].map(|f| f.exists())
+        };
+        assert_eq!((left(true), left(false)), ([false, false, true], [false; 3]));
         std::fs::remove_dir_all(dir).unwrap();
     }
     /// Two updates in a row: the second one waits for the watch of the first to end.

@@ -22,6 +22,8 @@ use std::rc::Rc;
 use std::sync::mpsc::{channel, Receiver, TryRecvError};
 use std::time::{Duration, Instant};
 use windows::core::{Interface, Result, HSTRING};
+use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE};
+use windows::Win32::System::Threading::{CreateMutexW, OpenMutexW, SYNCHRONIZATION_SYNCHRONIZE};
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
 use windows::Win32::System::WinRT::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
@@ -138,12 +140,48 @@ impl Course {
     }
 }
 
+/// The one that may install or remove now. Two of them would work against each other, on the same files. It ends with the
+/// process at the latest.
+struct Only(HANDLE);
+impl Only {
+    fn take(name: &str) -> Option<Only> {
+        unsafe {
+            let m = CreateMutexW(None, false, &HSTRING::from(name)).ok()?;
+            let first = GetLastError() != ERROR_ALREADY_EXISTS;
+            let only = Only(m);
+            first.then_some(only)
+        }
+    }
+    fn taken(name: &str) -> bool {
+        unsafe { OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, &HSTRING::from(name)).map(|m| CloseHandle(m)).is_ok() }
+    }
+}
+impl Drop for Only {
+    fn drop(&mut self) {
+        let _ = unsafe { CloseHandle(self.0) };
+    }
+}
+/// The program has one place for each user, whatever folder its data is in.
+const ONLY: &str = "Local\\AiluneSetup";
+/// Whether somebody is installing or removing the program now.
+pub fn busy() -> bool {
+    Only::taken(ONLY)
+}
+
 /// Show the window and come back when it has closed.
 pub fn start(step: Step) {
-    // Two of them could work against each other.
-    if let Some(h) = win::setup_there() {
-        return util::foreground(util::hwnd(h));
-    }
+    // Held until everything is done, without a window too.
+    let Some(_only) = Only::take(ONLY) else {
+        // Its window takes a moment to come, and where plain boxes ask there is none.
+        let since = Instant::now();
+        while busy() && since.elapsed() < Duration::from_secs(3) {
+            if let Some(h) = win::setup_there() {
+                return util::foreground(util::hwnd(h));
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        return;
+    };
     let mut course = Course::new(&REAL, step);
     if let Err(e) = on_stage(&mut course) {
         eprintln!("no window: {e}");
@@ -838,6 +876,16 @@ mod tests {
         let all = asked(&mut c, &[IDOK, IDRETRY]);
         assert!(all[1].0.contains("Ailune is still open"), "{}", all[1].0);
         assert_eq!((held::INSTALLS.load(SeqCst), held::OPENS.load(SeqCst)), (2, 1));
+    }
+    #[test]
+    fn only_one_installs_or_removes_at_a_time() {
+        let name = format!("Local\\AiluneSetup-test-{}", std::process::id());
+        assert!(!Only::taken(&name));
+        let first = Only::take(&name).unwrap();
+        // A second one that looks does not keep it for longer.
+        assert!(Only::take(&name).is_none() && Only::take(&name).is_none() && Only::taken(&name));
+        drop(first);
+        assert!(!Only::taken(&name) && Only::take(&name).is_some());
     }
     counted!(older, fine, gone);
     #[test]
