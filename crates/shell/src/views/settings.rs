@@ -98,8 +98,8 @@ pub fn body(ui: &mut Ui, p: Page) {
     fill(ui, a, false, p);
 }
 
-/// The licences of all that is in the program. `tests/notices.rs` writes the file.
-const NOTICES: &str = include_str!("../../res/NOTICES.txt");
+/// The licences of all that is in the program. `tests/notices.rs` writes the file and `build.rs` puts in the version of Rust.
+const NOTICES: &str = include_str!(concat!(env!("OUT_DIR"), "/NOTICES.txt"));
 /// How high a line of them is. None is longer than the page is wide, so each is one line here too.
 const LINE: f32 = 17.0;
 

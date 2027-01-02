@@ -372,10 +372,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 == Rust standard library
 
-The program contains the standard library of Rust and what that is built from,
-under MIT or Apache-2.0 for the most part. Copyright (c) The Rust Project
-Contributors. The full list of authors and licences:
-https://doc.rust-lang.org/nightly/copyright.html
+The program contains the standard library of Rust {rust} and what that is
+built from, under MIT or Apache-2.0 for the most part. Copyright (c) The Rust
+Project Contributors. Its copyright notice:
+https://github.com/rust-lang/rust/blob/{rust}/COPYRIGHT
+All authors and licences are in share/doc/rust/COPYRIGHT-library.html of that
+version of Rust.
 
 == Apache License 2.0
 

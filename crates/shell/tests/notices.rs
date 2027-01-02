@@ -36,13 +36,17 @@ Its libraries smooth-compose, smooth-motion and smooth-shapes are offered under
 MIT or Apache-2.0. The Apache License 2.0 is further down.
 ";
 
+/// `{rust}` stands for the version that builds the program: it is not the same on every computer, so `build.rs` and the
+/// release workflow put it in.
 const STD: &str = "\
 == Rust standard library
 
-The program contains the standard library of Rust and what that is built from,
-under MIT or Apache-2.0 for the most part. Copyright (c) The Rust Project
-Contributors. The full list of authors and licences:
-https://doc.rust-lang.org/nightly/copyright.html
+The program contains the standard library of Rust {rust} and what that is
+built from, under MIT or Apache-2.0 for the most part. Copyright (c) The Rust
+Project Contributors. Its copyright notice:
+https://github.com/rust-lang/rust/blob/{rust}/COPYRIGHT
+All authors and licences are in share/doc/rust/COPYRIGHT-library.html of that
+version of Rust.
 ";
 
 struct Library {

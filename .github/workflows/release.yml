@@ -48,7 +48,7 @@ jobs:
       - if: matrix.file == 'ailune.exe'
         run: |
           cp notes.md out
-          cp crates/shell/res/NOTICES.txt out/ailune-licenses.txt
+          sed "s/{rust}/$(rustc --version | cut -d' ' -f2)/g" crates/shell/res/NOTICES.txt > out/ailune-licenses.txt
           cd out && sha256sum -t ailune-licenses.txt > ailune-licenses.txt.sha256
       - uses: actions/upload-artifact@v4
         with:
