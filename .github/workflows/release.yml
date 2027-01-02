@@ -83,7 +83,9 @@ jobs:
       - name: Attest build provenance
         uses: actions/attest@v4
         with:
-          subject-path: out/ailune*.exe
+          subject-path: |
+            out/ailune*.exe
+            out/ailune-licenses.txt
       # Running copies look for the file with the name for their processor, and compare it with the sum GitHub keeps.
       # When a build that failed is run again, the version is out already and only gets the missing file.
       - run: |

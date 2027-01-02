@@ -199,7 +199,8 @@ mod tests {
         let w = include_str!("../../../.github/workflows/release.yml");
         assert!(w.contains(&format!("tags: [\"{TAG}*\"]")));
         assert!(w.contains(&format!("file: {FILE} }}")));
-        // The licences go with the programs, and the sums cover them.
+        // The licences go with the programs, and the sums and the proof of origin cover them.
+        assert!(w.replace('\r', "").contains("subject-path: |\n            out/ailune*.exe\n            out/ailune-licenses.txt\n"));
         assert!(w.contains("sha256sum -t ailune-licenses.txt > ailune-licenses.txt.sha256"));
         assert_eq!(w.matches("out/ailune-licenses.txt out/SHA256SUMS.txt").count(), 2, "both ways of publishing");
     }
