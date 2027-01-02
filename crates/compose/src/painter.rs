@@ -763,6 +763,7 @@ impl<'a> Painter<'a> {
         // Things may stick out of `r`, so only the outer limits count.
         p.seen = self.seen.offset(-r.x, -r.y);
         p.mirrored = self.mirrored;
+        p.signs.set(self.signs.get());
         draw(&mut p);
         drop(p);
         unsafe { self.dc.SetTransform(&self.base) }
