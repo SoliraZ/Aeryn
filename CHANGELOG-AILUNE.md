@@ -12,6 +12,8 @@ The first version of Ailune, made from Smooth 0.7.2.
 
 - The program has its own name, its own settings and its own place among your programs, so it can be installed beside Smooth.
 - It updates from the releases of Ailune only.
+- *Settings → About* shows the licences of the program and of everything it is made from, and where to find its source code.
+  Each release also carries them as a file, `ailune-licenses.txt`.
 - Removing Ailune does not break the status line of Claude Code when you connected Smooth to it afterwards: Smooth gets the line
   you had before back.
 - Text, cards, bars and error messages have the colours of the Ailune design.

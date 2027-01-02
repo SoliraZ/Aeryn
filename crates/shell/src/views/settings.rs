@@ -37,6 +37,7 @@ fn page(p: Page) -> (char, &'static str) {
         Page::Feeds => (g::GLOBE, tr("Weather and accounts")),
         Page::Privacy => (g::SHIELD, tr("Privacy")),
         Page::About => (g::INFO, tr("About")),
+        Page::Licences => (g::INFO, tr("Licences")),
     }
 }
 
@@ -56,7 +57,7 @@ pub fn draw(ui: &mut Ui, p: Page) {
     let finding = finding(ui.st);
     for x in Page::ALL {
         let r = nav.cut_top(step).inset(0.0, 1.0);
-        let on = x == p && !finding;
+        let on = (x == p || x == Page::About && p == Page::Licences) && !finding;
         let (gl, name) = page(x);
         if on {
             ui.out.ring = Some((r, 12.0));
@@ -74,10 +75,15 @@ pub fn draw(ui: &mut Ui, p: Page) {
     let mut a = a.inset(26.0, 16.0);
     let mut head = a.cut_top(42.0);
     ui.icon_button(head.cut_right(34.0).center(32.0, 32.0), g::CLOSE, tr("Close"), Act::Close);
+    if p == Page::Licences && !finding {
+        let back = head.cut_left(34.0).center(32.0, 32.0);
+        ui.icon_button(back, g::LEFT, tr("Back"), Act::Open(What::Settings(Page::About)));
+        head.cut_left(6.0);
+    }
     ui.text(if finding { tr("Find a setting") } else { page(p).1 }, head, 20.0, 600, c.text);
     a.cut_top(8.0);
     // Measure the page by laying it out without painting.
-    let h = 1e5 - fill(ui, rect(0.0, 0.0, a.w, 1e5), true, p);
+    let h = if p == Page::Licences && !finding { NOTICES.lines().count() as f32 * LINE } else { 1e5 - fill(ui, rect(0.0, 0.0, a.w, 1e5), true, p) };
     if finding && h == 0.0 {
         ui.center(tr("Nothing found"), a.center(a.w, 60.0), 13.5, 400, c.dim);
     }
@@ -86,7 +92,34 @@ pub fn draw(ui: &mut Ui, p: Page) {
 
 pub fn body(ui: &mut Ui, p: Page) {
     let a = ui.p.area();
+    if p == Page::Licences && !finding(ui.st) {
+        return notices(ui, a.w);
+    }
     fill(ui, a, false, p);
+}
+
+/// The licences of all that is in the program. `tests/notices.rs` writes the file and `build.rs` puts in the version of Rust.
+const NOTICES: &str = include_str!(concat!(env!("OUT_DIR"), "/NOTICES.txt"));
+/// How high a line of them is. None is longer than the page is wide, so each is one line here too.
+const LINE: f32 = 17.0;
+
+/// Legal texts, in English and from left to right whatever the language, with their own digits.
+fn notices(ui: &mut Ui, w: f32) {
+    let c = ui.c;
+    ui.p.mirror(false);
+    ui.p.verbatim(|| {
+        for (i, line) in NOTICES.lines().enumerate() {
+            let r = rect(0.0, i as f32 * LINE, w, LINE);
+            if !ui.p.sees(r) {
+                continue;
+            }
+            match line.strip_prefix("== ") {
+                Some(title) => ui.text(title, r, 13.5, 600, c.text),
+                None => ui.text(line, r, 11.5, 400, c.dim),
+            }
+        }
+    });
+    ui.p.mirror(ui.st.rtl);
 }
 
 /// Whether something is looked for, instead of a page being shown.
@@ -485,6 +518,7 @@ fn keys_of(p: Page) -> &'static [&'static str] {
         Page::Feeds => &["weather.units", "weather.air"],
         Page::Privacy => &["feeds.clipboard", "feeds.skip_secrets", "feeds.forget_days", "feeds.remember"],
         Page::About => &["general.updates"],
+        Page::Licences => &[],
     }
 }
 /// What starts over with a page and what that is called. With About it is everything that is on a page.
@@ -521,6 +555,8 @@ fn page_rows(l: &mut List, p: Page) {
         Page::Feeds => feeds(l),
         Page::Privacy => privacy(l),
         Page::About => about(l),
+        // Text alone, drawn by `notices`.
+        Page::Licences => {}
     }
 }
 
@@ -1371,6 +1407,10 @@ fn privacy(l: &mut List) {
     l.button(tr("Settings from a file"), tr("Takes the place of what is set now"), tr("Load…"), Act::LoadSettings);
 }
 
+/// Where the source of this program is.
+fn source() -> String {
+    format!("https://github.com/{}", smooth_core::release::REPO)
+}
 /// What Ailune is made from.
 const SMOOTH: &str = "https://github.com/fursonek/smooth";
 
@@ -1391,6 +1431,8 @@ fn about(l: &mut List) {
     }
     l.toggle(tr("Look for new versions"), tr("Asks GitHub a few times a day; nothing is installed by itself"), cfg.general.updates, |c| c.general.updates ^= true);
     l.note(tr("Free software under the GPL 3.0 licence. An independent project, not connected with Microsoft."));
+    l.button(tr("Source code"), &source()["https://".len()..], tr("Open"), Act::Url(source()));
+    l.button(tr("Licences"), tr("Of the program and of everything it is made from"), tr("Show"), Act::Open(What::Settings(Page::Licences)));
     // Not through `tr`, which would put our own name where Smooth is meant.
     l.button("Modified version of Smooth", "github.com/fursonek/smooth · changed since December 2026", tr("Open"), Act::Url(SMOOTH.into()));
     l.button(tr("Quit"), tr("The Windows taskbar comes back at once"), tr("Quit"), Act::Quit);

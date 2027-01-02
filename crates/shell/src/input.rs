@@ -1441,6 +1441,28 @@ impl App {
 
     // The keyboard.
 
+    /// The licences are text alone: these keys move through it. Not while something is looked for in the settings.
+    fn read_on(&mut self, k: VIRTUAL_KEY) -> bool {
+        if self.panel() != Some(&What::Settings(Page::Licences)) || !self.st.query(Field::Find).is_empty() {
+            return false;
+        }
+        for n in 0..self.screens.len() {
+            let _ = self.screens[n].with(&self.st, self.motion, Slot::Sheet, |cx, s| {
+                let what = s.what.clone();
+                s.page.read_on(cx, &what, |at, seen, end| match k {
+                    VK_UP => at - 51.0,
+                    VK_DOWN => at + 51.0,
+                    VK_PRIOR => at - seen * 0.9,
+                    VK_NEXT => at + seen * 0.9,
+                    VK_HOME => 0.0,
+                    _ => end,
+                })
+            });
+        }
+        self.rests();
+        true
+    }
+
     fn key_down(&mut self, k: u16) {
         let k = VIRTUAL_KEY(k);
         self.key_used = false;
@@ -1490,6 +1512,7 @@ impl App {
                 return;
             }
             _ if self.clips_key(k, ctrl) => return,
+            VK_UP | VK_DOWN | VK_PRIOR | VK_NEXT | VK_HOME | VK_END if !menu && self.read_on(k) => return,
             VK_TAB => return self.step(if shift { -1 } else { 1 }),
             VK_LEFT | VK_RIGHT if searching && !menu && !ctrl && !shift && self.search_side(k) => return,
             // The letters stand in rows, other menus are read down.

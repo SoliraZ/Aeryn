@@ -146,6 +146,8 @@ pub enum Page {
     Feeds,
     Privacy,
     About,
+    /// The licences, reached from About and not one of the pages on the side.
+    Licences,
 }
 impl Page {
     pub const ALL: [Page; 14] =

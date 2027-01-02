@@ -38,6 +38,8 @@ cargo test --workspace
 - Texts of the interface go through `tr("…")`. English is the key; the other languages are files in `crates/core/src/lang/`, one line each.
   A sentence with a value in it is one text with `{}`, never pieces put together, because the order of words differs.
 - New dependencies need a reason. There are few on purpose.
+- After a change to the dependencies, write the licences anew with `UPDATE_NOTICES=1 cargo test -p smooth-shell --test notices`
+  (in PowerShell: `$env:UPDATE_NOTICES=1` first). The tests fail while `crates/shell/res/NOTICES.txt` is out of date.
 
 ## Languages
 

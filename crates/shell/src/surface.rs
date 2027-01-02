@@ -1141,6 +1141,14 @@ impl Page {
             None => Ok(false),
         }
     }
+    /// Move the list from the keyboard. `to` is told where it is, how much of it shows and where its end is.
+    pub fn read_on(&mut self, cx: &Cx, w: &What, to: impl FnOnce(f32, f32, f32) -> f32) -> Result<()> {
+        let spring = cx.motion.follow().map(|s| Spring::new(s.omega, 1.0));
+        match self.list(None) {
+            Some(b) => b.go(cx, w, to(b.scroll, b.area.h, b.limit()), spring),
+            None => Ok(()),
+        }
+    }
     fn list(&mut self, at: Option<(f32, f32)>) -> Option<&mut Body> {
         let day = self.day.as_mut().filter(|b| b.limit() > 0.0 && at.is_some_and(|(x, y)| b.area.contains(x, y)));
         day.or(self.body.as_mut()).filter(|b| b.limit() > 0.0)

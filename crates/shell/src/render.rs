@@ -341,6 +341,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             st.update = new_version(true);
             What::Settings(Page::About)
         }
+        "licences" => What::Settings(Page::Licences),
         "newer" => {
             st.update = new_version(true);
             What::Home

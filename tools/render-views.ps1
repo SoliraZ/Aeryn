@@ -44,7 +44,7 @@ $others = 'bar bar-squares bar-no-start bar-apart bar-titles bar-lines bar-progr
     'bar-windows-strip bar-airplane bar-charging bar-saver bar-low bar-quiet tray-bar tray-arrow ' +
     'home player player-lyrics lyrics calendar month notes notes-many notes-open newer ' +
     'start start-small start-large start-list start-folders start-folder start-rename start-new-folder start-insert search ' +
-    'code update updating updated stuck about find search-settings settings-town settings-pill settings-bar-screen ' +
+    'code update updating updated stuck about licences find search-settings settings-town settings-pill settings-bar-screen ' +
     'clips clips-large clips-picture clips-pictures clips-search clips-empty shot pill-shot ' +
     'switcher windows media-preview media-paused carried ' +
     'quick quick-drives quick-all tray-quick tray-pins mixer mixer-empty wifi wifi-refreshing wifi-password wifi-forget ' +
