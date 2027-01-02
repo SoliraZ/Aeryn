@@ -430,10 +430,12 @@ pub fn loud(v: f32) -> char {
         _ => g::VOLUME[3],
     }
 }
-/// What is beside a battery that is charging or saving power. How full it is shows in the battery itself.
+/// What is beside a battery that is nearly empty, charging or saving power. How full it is shows in the battery itself.
 pub fn battery_sign(b: &smooth_platform::power::Battery) -> Option<char> {
     let sign = if b.plugged {
         g::BOLT
+    } else if b.percent <= 10 {
+        g::WARNING
     } else if b.saver {
         g::LEAF
     } else {
@@ -2083,7 +2085,9 @@ mod tests {
         assert_eq!(look(62, true, true, false), (bolt, c.good));
         assert_eq!(look(100, false, true, false), (bolt, c.text), "full and plugged in all day is no news");
         assert_eq!(look(18, false, false, true), (leaf, c.warn));
-        assert_eq!(look(8, false, false, true), (leaf, c.bad), "nearly empty counts for more");
+        let warning = Some(signs::solid(g::WARNING));
+        assert_eq!(look(8, false, false, true), (warning, c.bad), "nearly empty counts for more");
+        assert_eq!(look(10, false, false, false), (warning, c.bad));
     }
     #[test]
     fn app_titles_move_as_keyed_label_sprites() {
