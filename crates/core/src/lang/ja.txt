@@ -169,6 +169,7 @@ It opens right away. = すぐに開きます。
 Your settings, notes and lists do not change. = 設定、メモ、リストは変わりません。
 Smooth is still open = Smooth がまだ開いています
 Quit Smooth, then try again. = Smooth を終了してから、もう一度お試しください。
+The Windows taskbar is not back yet. Wait a moment, then try again. = Windows のタスク バーがまだ戻っていません。少し待ってから、もう一度お試しください。
 The installation has not started = インストールは始まっていません
 Nothing was changed on this PC. = この PC は何も変更されていません。
 The file could not be copied = ファイルをコピーできませんでした

@@ -175,6 +175,7 @@ It opens right away. = همین حالا باز می‌شود.
 Your settings, notes and lists do not change. = تنظیمات، یادداشت‌ها و فهرست‌های شما تغییر نمی‌کنند.
 Smooth is still open = Smooth هنوز باز است
 Quit Smooth, then try again. = از Smooth خارج شوید و دوباره تلاش کنید.
+The Windows taskbar is not back yet. Wait a moment, then try again. = نوار وظیفه ویندوز هنوز برنگشته است. کمی صبر کنید و دوباره تلاش کنید.
 The installation has not started = نصب آغاز نشد
 Nothing was changed on this PC. = چیزی در این رایانه تغییر نکرد.
 The file could not be copied = فایل کپی نشد

@@ -498,6 +498,9 @@ impl App {
         let look = util::system_look();
         win::register()?;
         let host = win::host()?;
+        if run.trial {
+            win::mark_trial(host);
+        }
         let (link, rx) = Link::new(host);
         let gfx = patiently(Gfx::new)?;
         gfx.shared.set_family(&cfg.look.font);

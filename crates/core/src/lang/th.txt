@@ -171,6 +171,7 @@ It opens right away. = กำลังจะเปิดทันที
 Your settings, notes and lists do not change. = การตั้งค่า บันทึก และรายการของคุณไม่เปลี่ยนแปลง
 Smooth is still open = Smooth ยังเปิดอยู่
 Quit Smooth, then try again. = ออกจาก Smooth แล้วลองอีกครั้ง
+The Windows taskbar is not back yet. Wait a moment, then try again. = แถบงานของ Windows ยังไม่กลับมา รอสักครู่แล้วลองอีกครั้ง
 The installation has not started = การติดตั้งยังไม่เริ่ม
 Nothing was changed on this PC. = ไม่มีสิ่งใดเปลี่ยนแปลงในพีซีเครื่องนี้
 The file could not be copied = คัดลอกไฟล์ไม่ได้

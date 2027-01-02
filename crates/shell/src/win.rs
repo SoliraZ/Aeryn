@@ -533,6 +533,21 @@ pub fn rehook() {
 }
 
 /// The window that hears about the system. Never shown.
+/// Set on the window of a copy that runs beside the taskbar.
+const TRIAL: PCWSTR = w!("AiluneTrial");
+/// Tell other copies that this one only runs beside the taskbar.
+pub fn mark_trial(host: isize) {
+    let _ = unsafe { SetPropW(hwnd(host), TRIAL, Some(HANDLE(1 as _))) };
+}
+/// The process of the copy that is running, and whether it only runs beside the taskbar.
+pub fn running() -> Option<(u32, bool)> {
+    unsafe {
+        let h = FindWindowW(HOST, &home()).ok()?;
+        let mut pid = 0;
+        GetWindowThreadProcessId(h, Some(&mut pid));
+        Some((pid, !GetPropW(h, TRIAL).is_invalid()))
+    }
+}
 pub fn host() -> Result<isize> {
     unsafe {
         let hi = GetModuleHandleW(None)?;

@@ -170,6 +170,7 @@ It opens right away. = Ανοίγει αμέσως.
 Your settings, notes and lists do not change. = Οι ρυθμίσεις, οι σημειώσεις και οι λίστες σου δεν αλλάζουν.
 Smooth is still open = Το Smooth είναι ακόμα ανοιχτό
 Quit Smooth, then try again. = Κάνε έξοδο από το Smooth και δοκίμασε ξανά.
+The Windows taskbar is not back yet. Wait a moment, then try again. = Η γραμμή των Windows δεν έχει επιστρέψει ακόμα. Περίμενε λίγο και δοκίμασε ξανά.
 The installation has not started = Η εγκατάσταση δεν ξεκίνησε
 Nothing was changed on this PC. = Δεν άλλαξε τίποτα σε αυτόν τον υπολογιστή.
 The file could not be copied = Δεν ήταν δυνατή η αντιγραφή του αρχείου

@@ -169,6 +169,7 @@ It opens right away. = Segera terbuka.
 Your settings, notes and lists do not change. = Pengaturan, catatan, dan daftar Anda tidak berubah.
 Smooth is still open = Smooth masih terbuka
 Quit Smooth, then try again. = Tutup Smooth, lalu coba lagi.
+The Windows taskbar is not back yet. Wait a moment, then try again. = Taskbar Windows belum kembali. Tunggu sebentar, lalu coba lagi.
 The installation has not started = Instalasi belum dimulai
 Nothing was changed on this PC. = Tidak ada yang diubah di PC ini.
 The file could not be copied = File tidak dapat disalin

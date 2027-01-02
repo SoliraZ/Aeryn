@@ -170,6 +170,7 @@ It opens right away. = Det öppnas direkt.
 Your settings, notes and lists do not change. = Dina inställningar, anteckningar och listor ändras inte.
 Smooth is still open = Smooth är fortfarande öppet
 Quit Smooth, then try again. = Avsluta Smooth och försök igen.
+The Windows taskbar is not back yet. Wait a moment, then try again. = Windows aktivitetsfält är inte tillbaka än. Vänta en stund och försök igen.
 The installation has not started = Installationen har inte börjat
 Nothing was changed on this PC. = Inget har ändrats på den här datorn.
 The file could not be copied = Filen kunde inte kopieras

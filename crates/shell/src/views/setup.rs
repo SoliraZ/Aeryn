@@ -49,6 +49,7 @@ fn sentence(s: &Step) -> String {
         Step::Ready => tr("It opens right away.").into(),
         Step::InstallFailed(t) | Step::RemoveFailed(t) => match t {
             Trouble::Open => tr("Quit Smooth, then try again."),
+            Trouble::Taskbar => tr("The Windows taskbar is not back yet. Wait a moment, then try again."),
             Trouble::Copy { full: true, .. } => tr("Free some space on the disk, then try again."),
             _ => tr("Close whatever may be holding the file, then try again."),
         }
@@ -75,7 +76,7 @@ fn wrong(s: &Step) -> Option<(String, String)> {
     };
     Some(match t {
         Trouble::Open if matches!(s, Step::InstallFailed(_)) => (tr("The installation has not started").into(), tr("Nothing was changed on this PC.").into()),
-        Trouble::Open => (unfinished.into(), tr("Nothing was changed on this PC.").into()),
+        Trouble::Open | Trouble::Taskbar => (unfinished.into(), tr("Nothing was changed on this PC.").into()),
         Trouble::Copy { why, file, .. } => (why.clone(), short(file)),
         Trouble::Other { why, file } => (unfinished.into(), pair(why, short(file))),
     })

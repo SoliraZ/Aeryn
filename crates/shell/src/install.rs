@@ -2,7 +2,7 @@
 //! the connection to Claude Code. All of it belongs to the current user and can be undone.
 use crate::guard;
 use crate::site::{self, Site, APPROVED, REMOVE, RUN};
-use crate::win::{call, Call};
+use crate::win::{self, call, Call};
 use smooth_core::i18n::{pair, tr};
 use smooth_core::setup::{Data, Found, Trouble};
 use smooth_core::store::write_atomic;
@@ -12,9 +12,10 @@ use std::io::{Read, Write};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use windows::core::{Error, HSTRING};
-use windows::Win32::Foundation::E_FAIL;
+use windows::Win32::Foundation::{ERROR_PATH_NOT_FOUND, E_FAIL};
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
 use windows::Win32::System::Registry::HKEY_CURRENT_USER;
 use windows::Win32::System::Threading::{CREATE_BREAKAWAY_FROM_JOB, CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW, DETACHED_PROCESS};
@@ -91,11 +92,13 @@ fn on_site<T>(does: impl FnOnce(&Site) -> T) -> T {
         registry: &site::OfUser,
         link: &|at, to| apps::write_link(at, &to.to_string_lossy(), "", tr("A shell for Windows 11")),
         stop: &stop,
+        give_back: &|| guard::given_back(Duration::from_secs(10)),
     })
 }
 
 /// Ask the running copy to leave, and wait until it has. Says whether it did.
 fn stop() -> bool {
+    let there = win::running().and_then(|(pid, trial)| util::process_path(pid).map(|exe| (PathBuf::from(exe), trial)));
     if let Some(pid) = call(Call::Quit) {
         guard::ended(pid, Duration::from_secs(10));
     }
@@ -104,14 +107,35 @@ fn stop() -> bool {
     while guard::running() && since.elapsed() < Duration::from_secs(5) {
         std::thread::sleep(Duration::from_millis(50));
     }
-    !guard::running()
+    let gone = !guard::running();
+    if let Some(there) = there.filter(|_| gone) {
+        *LEFT.lock().unwrap() = Some(there);
+    }
+    gone
+}
+/// The copy that had to leave, and whether it ran beside the taskbar.
+static LEFT: Mutex<Option<(PathBuf, bool)>> = Mutex::new(None);
+/// Nothing came of it: the copy that had to leave comes back as it was.
+pub fn come_back() {
+    let left = LEFT.lock().unwrap().take();
+    // Somebody may have started it again in the meantime.
+    if let Some((exe, trial)) = left.filter(|l| l.0.is_file() && !guard::running()) {
+        let _ = launch(&exe, how(&exe, &on_site(|s| s.exe()), trial));
+    }
+}
+/// What a copy has to be started with to run as it did.
+fn how(exe: &Path, installed: &Path, trial: bool) -> Option<&'static str> {
+    match trial {
+        true => Some("--try"),
+        false => (!site::same(exe, installed)).then_some(RUN_HERE),
+    }
 }
 
 /// Starts a copy that is not installed for real. Without it such a copy offers to install itself.
 pub const RUN_HERE: &str = "--run";
 /// Whether this is the installed copy, and not one that runs from where it was downloaded to.
 pub fn installed() -> bool {
-    site::same(&exe(), &on_site(|s| s.exe()))
+    on_site(|s| s.sound() && site::same(&exe(), &s.exe()))
 }
 /// What this program has to be started with to run for real.
 pub fn to_run() -> Option<&'static str> {
@@ -140,7 +164,11 @@ fn launch(exe: &Path, arg: Option<&str>) -> Done {
 }
 /// Start the installed copy. If it is running, it shows itself.
 pub fn open() -> Done {
-    launch(&on_site(|s| s.exe()), None)
+    match on_site(|s| s.sound().then(|| s.exe())) {
+        Some(exe) => launch(&exe, None),
+        // Windows would look for a program of that name elsewhere.
+        None => Err(Error::from_hresult(ERROR_PATH_NOT_FOUND.to_hresult())),
+    }
 }
 /// Start this copy beside the taskbar.
 pub fn try_out() -> Done {
@@ -157,13 +185,7 @@ pub fn refresh() {
 /// Undo all of it. `all`: settings, notes and lists go too. The program itself is still there if it is the one that does
 /// this: `vanish` takes it away.
 pub fn uninstall(all: bool) -> Result<Data, Trouble> {
-    let between = |stopped: bool| {
-        // Needs a note that is kept with the data, so it cannot wait for the guard.
-        guard::give_back();
-        if !stopped {
-            // Nothing is removed then, and the line goes on being used.
-            return;
-        }
+    let first = || {
         let undone = claude_undo().is_ok();
         // While Smooth still runs us as the line it found, the user's own is not given back: keep what remembers it.
         let released = release_smooth(&smooth_line(), &earlier_line());
@@ -174,7 +196,7 @@ pub fn uninstall(all: bool) -> Result<Data, Trouble> {
             }
         }
     };
-    on_site(|s| s.remove(all, installed(), &between))
+    on_site(|s| s.remove(all, installed(), &first))
 }
 /// What deletes a program that is running: it tries until the program has ended, this one file, and then its folder if
 /// nothing else is in it. The paths are handed over as variables, because a path may hold what means something to it.
@@ -524,6 +546,12 @@ mod tests {
         // Another one that is there was chosen.
         assert!(!mends(&format!("\"{}\"", util::system("ping.exe")), &real));
         assert!(mends("\"C:\\Nowhere\\ailune.exe\"", &plain));
+    }
+    #[test]
+    fn a_copy_that_had_to_leave_comes_back_as_it_was() {
+        let (here, other) = (std::env::current_exe().unwrap(), PathBuf::from(util::system("ping.exe")));
+        assert_eq!((how(&here, &here, false), how(&here, &other, false)), (None, Some(RUN_HERE)));
+        assert_eq!((how(&here, &here, true), how(&here, &other, true)), (Some("--try"), Some("--try")), "never for real if it was not");
     }
     #[test]
     fn notices_that_the_copy_to_start_is_gone() {

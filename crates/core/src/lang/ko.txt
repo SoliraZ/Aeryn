@@ -168,6 +168,7 @@ It opens right away. = 바로 열립니다.
 Your settings, notes and lists do not change. = 설정, 메모, 목록은 바뀌지 않습니다.
 Smooth is still open = Smooth가 아직 열려 있습니다
 Quit Smooth, then try again. = Smooth를 종료한 다음 다시 시도하세요.
+The Windows taskbar is not back yet. Wait a moment, then try again. = Windows 작업 표시줄이 아직 돌아오지 않았습니다. 잠시 기다린 다음 다시 시도하세요.
 The installation has not started = 설치가 시작되지 않았습니다
 Nothing was changed on this PC. = 이 PC에서 아무것도 바뀌지 않았습니다.
 The file could not be copied = 파일을 복사할 수 없습니다

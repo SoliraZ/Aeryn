@@ -173,6 +173,7 @@ It opens right away. = Odmah se otvara.
 Your settings, notes and lists do not change. = Tvoja podešavanja, beleške i liste se ne menjaju.
 Smooth is still open = Smooth je još otvoren
 Quit Smooth, then try again. = Zatvori Smooth, pa pokušaj ponovo.
+The Windows taskbar is not back yet. Wait a moment, then try again. = Windows traka zadataka se još nije vratila. Sačekaj trenutak, pa pokušaj ponovo.
 The installation has not started = Instalacija nije počela
 Nothing was changed on this PC. = Na ovom računaru ništa nije promenjeno.
 The file could not be copied = Datoteka nije mogla da se kopira

@@ -53,6 +53,32 @@ pub fn give_back() {
     }
 }
 
+/// The same, and wait until Windows has its taskbar again, but not for longer than that. Says whether it has. Explorer may
+/// be down, just starting or hanging: then the note of what the user had is still needed.
+pub fn given_back(time: Duration) -> bool {
+    let mut first = true;
+    returns(time, taskbar::hidden, move || {
+        if std::mem::take(&mut first) || taskbar::main_bar() != 0 {
+            give_back();
+        }
+    })
+}
+fn returns(time: Duration, hidden: impl Fn() -> bool + Clone + Send + 'static, mut give: impl FnMut() + Send + 'static) -> bool {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (since, still) = (Instant::now(), hidden.clone());
+    // On a thread of its own, as an Explorer that hangs never answers.
+    util::thread("give back", move || loop {
+        give();
+        if !still() || since.elapsed() >= time {
+            let _ = tx.send(());
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    });
+    let _ = rx.recv_timeout(time);
+    !hidden()
+}
+
 /// The guard itself.
 pub fn watch(pid: u32) {
     let before = crashes();
@@ -131,7 +157,32 @@ pub fn ended(pid: u32, time: Duration) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicU32, Ordering::SeqCst};
+    use std::sync::Arc;
 
+    #[test]
+    fn waits_for_explorer_but_not_for_ever() {
+        let given = |after: u32, hangs: bool| {
+            let asked = Arc::new(AtomicU32::new(0));
+            let (a, b) = (asked.clone(), asked.clone());
+            let since = Instant::now();
+            let back = returns(
+                Duration::from_millis(700),
+                move || a.load(SeqCst) < after,
+                move || {
+                    if hangs {
+                        std::thread::sleep(Duration::from_secs(5));
+                    }
+                    b.fetch_add(1, SeqCst);
+                },
+            );
+            (back, since.elapsed() < Duration::from_secs(4))
+        };
+        assert_eq!(given(0, false), (true, true), "it was never hidden");
+        assert_eq!(given(3, false), (true, true), "Explorer has just started again");
+        assert_eq!(given(u32::MAX, false), (false, true), "there is no Explorer");
+        assert_eq!(given(1, true), (false, true), "it does not answer");
+    }
     #[test]
     fn only_a_crash_that_did_not_come_at_once_is_followed_by_a_new_start() {
         let (soon, late) = (Duration::from_secs(5), Duration::from_secs(300));

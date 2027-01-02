@@ -170,6 +170,7 @@ It opens right away. = Es öffnet sich gleich.
 Your settings, notes and lists do not change. = Deine Einstellungen, Notizen und Listen bleiben, wie sie sind.
 Smooth is still open = Smooth ist noch geöffnet
 Quit Smooth, then try again. = Beende Smooth und versuche es erneut.
+The Windows taskbar is not back yet. Wait a moment, then try again. = Die Windows-Taskleiste ist noch nicht wieder da. Warte einen Moment und versuche es erneut.
 The installation has not started = Die Installation hat nicht begonnen
 Nothing was changed on this PC. = An diesem PC wurde nichts geändert.
 The file could not be copied = Die Datei konnte nicht kopiert werden

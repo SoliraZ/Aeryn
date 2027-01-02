@@ -170,6 +170,7 @@ It opens right away. = See avaneb kohe.
 Your settings, notes and lists do not change. = Sinu sätted, märkmed ja loendid ei muutu.
 Smooth is still open = Smooth on endiselt avatud
 Quit Smooth, then try again. = Välju Smoothist ja proovi uuesti.
+The Windows taskbar is not back yet. Wait a moment, then try again. = Windowsi tegumiriba pole veel tagasi. Oota hetk ja proovi uuesti.
 The installation has not started = Installimine ei alanud
 Nothing was changed on this PC. = Selles arvutis ei muudetud midagi.
 The file could not be copied = Faili ei saanud kopeerida

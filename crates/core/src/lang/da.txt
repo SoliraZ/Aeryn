@@ -170,6 +170,7 @@ It opens right away. = Det åbner med det samme.
 Your settings, notes and lists do not change. = Dine indstillinger, noter og lister ændres ikke.
 Smooth is still open = Smooth er stadig åben
 Quit Smooth, then try again. = Afslut Smooth, og prøv igen.
+The Windows taskbar is not back yet. Wait a moment, then try again. = Windows' proceslinje er ikke tilbage endnu. Vent lidt, og prøv igen.
 The installation has not started = Installationen er ikke begyndt
 Nothing was changed on this PC. = Intet er ændret på denne pc.
 The file could not be copied = Filen kunne ikke kopieres

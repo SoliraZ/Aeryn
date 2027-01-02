@@ -169,6 +169,7 @@ It opens right away. = 马上打开。
 Your settings, notes and lists do not change. = 你的设置、笔记和列表不会改变。
 Smooth is still open = Smooth 仍处于打开状态
 Quit Smooth, then try again. = 请退出 Smooth，然后重试。
+The Windows taskbar is not back yet. Wait a moment, then try again. = Windows 任务栏尚未恢复。请稍等片刻，然后重试。
 The installation has not started = 安装尚未开始
 Nothing was changed on this PC. = 这台电脑上没有任何更改。
 The file could not be copied = 无法复制文件

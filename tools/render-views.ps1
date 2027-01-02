@@ -51,7 +51,7 @@ $others = 'bar bar-squares bar-no-start bar-apart bar-titles bar-lines bar-progr
     'wifi-joining bluetooth bluetooth-asked vpn vpn-asked vpn-none sound power weather weather-day ' +
     'menu note note-over tip tip-status welcome0 welcome1 welcome2 ' +
     'setup-welcome setup-update setup-same setup-newer setup-installing setup-ready setup-open setup-full setup-held setup-unfinished ' +
-    'setup-remove setup-remove-all setup-removing setup-removed setup-removed-all setup-removed-left setup-not-removed setup-not-removed-open'
+    'setup-remove setup-remove-all setup-removing setup-removed setup-removed-all setup-removed-left setup-not-removed setup-not-removed-open setup-not-removed-taskbar'
 
 # File name = view and options.
 $all = [ordered]@{}

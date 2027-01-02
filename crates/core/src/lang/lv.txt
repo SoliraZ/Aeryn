@@ -172,6 +172,7 @@ It opens right away. = Tas tūlīt atvērsies.
 Your settings, notes and lists do not change. = Tavi iestatījumi, piezīmes un saraksti nemainās.
 Smooth is still open = Smooth joprojām ir atvērts
 Quit Smooth, then try again. = Izej no Smooth un mēģini vēlreiz.
+The Windows taskbar is not back yet. Wait a moment, then try again. = Windows uzdevumjosla vēl nav atpakaļ. Brīdi uzgaidi un mēģini vēlreiz.
 The installation has not started = Instalēšana nav sākusies
 Nothing was changed on this PC. = Šajā datorā nekas nav mainīts.
 The file could not be copied = Failu neizdevās nokopēt

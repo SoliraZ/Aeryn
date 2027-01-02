@@ -173,6 +173,7 @@ It opens right away. = Ứng dụng sẽ mở ngay.
 Your settings, notes and lists do not change. = Cài đặt, ghi chú và danh sách của bạn không thay đổi.
 Smooth is still open = Smooth vẫn đang mở
 Quit Smooth, then try again. = Thoát Smooth rồi thử lại.
+The Windows taskbar is not back yet. Wait a moment, then try again. = Thanh tác vụ Windows chưa trở lại. Đợi một chút rồi thử lại.
 The installation has not started = Chưa bắt đầu cài đặt
 Nothing was changed on this PC. = Không có gì thay đổi trên máy này.
 The file could not be copied = Không thể sao chép tệp

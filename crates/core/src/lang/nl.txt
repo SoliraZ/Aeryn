@@ -171,6 +171,7 @@ It opens right away. = Het opent meteen.
 Your settings, notes and lists do not change. = Je instellingen, notities en lijsten veranderen niet.
 Smooth is still open = Smooth is nog open
 Quit Smooth, then try again. = Sluit Smooth af en probeer het opnieuw.
+The Windows taskbar is not back yet. Wait a moment, then try again. = De Windows-taakbalk is nog niet terug. Wacht even en probeer het opnieuw.
 The installation has not started = De installatie is niet begonnen
 Nothing was changed on this PC. = Er is niets veranderd op deze pc.
 The file could not be copied = Het bestand kan niet worden gekopieerd

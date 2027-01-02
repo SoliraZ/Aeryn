@@ -170,6 +170,7 @@ It opens right away. = Hemen açılıyor.
 Your settings, notes and lists do not change. = Ayarlarınız, notlarınız ve listeleriniz değişmez.
 Smooth is still open = Smooth hâlâ açık
 Quit Smooth, then try again. = Smooth’tan çıkıp yeniden deneyin.
+The Windows taskbar is not back yet. Wait a moment, then try again. = Windows görev çubuğu henüz geri gelmedi. Biraz bekleyip yeniden deneyin.
 The installation has not started = Yükleme başlamadı
 Nothing was changed on this PC. = Bu bilgisayarda hiçbir şey değişmedi.
 The file could not be copied = Dosya kopyalanamadı

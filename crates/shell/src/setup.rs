@@ -42,6 +42,8 @@ pub struct Ops {
     pub licence: fn(),
     /// Take away what is left of the program once it has ended.
     pub vanish: fn(),
+    /// Start the copy again that had to leave.
+    pub come_back: fn(),
     pub failed: fn(&windows::core::Error),
 }
 pub static REAL: Ops = Ops {
@@ -53,6 +55,7 @@ pub static REAL: Ops = Ops {
         util::open("https://github.com/SoliraZ/Ailune/blob/main/LICENSE");
     },
     vanish: install::vanish,
+    come_back: install::come_back,
     failed: install::failed,
 };
 
@@ -132,10 +135,13 @@ impl Course {
             Do::Close => Next::Close,
         }
     }
-    /// The program is gone but for the file that runs this.
+    /// What is left to do when the last window has closed.
     fn leave(&self) {
         if matches!(self.step, Step::Removed(_)) {
+            // The program is gone but for the file that runs this.
             (self.ops.vanish)();
+        } else if self.step.undone() {
+            (self.ops.come_back)();
         }
     }
 }
@@ -833,6 +839,7 @@ mod tests {
                 pub static REMOVES: AtomicUsize = AtomicUsize::new(0);
                 pub static OPENS: AtomicUsize = AtomicUsize::new(0);
                 pub static GOES: AtomicUsize = AtomicUsize::new(0);
+                pub static RETURNS: AtomicUsize = AtomicUsize::new(0);
                 pub static OPS: Ops = Ops {
                     install: || $install(INSTALLS.fetch_add(1, SeqCst)),
                     uninstall: |all| $uninstall(REMOVES.fetch_add(1, SeqCst), all),
@@ -844,6 +851,9 @@ mod tests {
                     licence: || {},
                     vanish: || {
                         GOES.fetch_add(1, SeqCst);
+                    },
+                    come_back: || {
+                        RETURNS.fetch_add(1, SeqCst);
                     },
                     failed: |_| {},
                 };
@@ -886,6 +896,21 @@ mod tests {
         assert!(Only::take(&name).is_none() && Only::take(&name).is_none() && Only::taken(&name));
         drop(first);
         assert!(!Only::taken(&name) && Only::take(&name).is_some());
+    }
+    counted!(back, |_| Err(Trouble::Open), |_, _| Err(Trouble::Taskbar));
+    #[test]
+    fn a_copy_that_left_for_nothing_comes_back_when_the_window_closes() {
+        let mut c = Course::new(&back::OPS, Step::Welcome);
+        c.leave();
+        assert_eq!(back::RETURNS.load(SeqCst), 0, "nobody had to leave");
+        asked(&mut c, &[IDOK, IDCANCEL]);
+        assert_eq!(back::RETURNS.load(SeqCst), 0, "not while it can still be tried again");
+        c.leave();
+        assert_eq!(back::RETURNS.load(SeqCst), 1);
+        let mut c = Course::new(&back::OPS, Step::Confirm { all: true });
+        asked(&mut c, &[IDOK, IDYES, IDCANCEL]);
+        c.leave();
+        assert_eq!((back::RETURNS.load(SeqCst), back::GOES.load(SeqCst)), (2, 0), "Windows was without its taskbar: nothing was removed");
     }
     counted!(older, fine, gone);
     #[test]

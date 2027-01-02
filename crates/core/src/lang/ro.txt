@@ -168,6 +168,7 @@ It opens right away. = Se deschide imediat.
 Your settings, notes and lists do not change. = Setările, notele și listele tale nu se schimbă.
 Smooth is still open = Smooth este încă deschis
 Quit Smooth, then try again. = Ieși din Smooth, apoi încearcă din nou.
+The Windows taskbar is not back yet. Wait a moment, then try again. = Bara Windows nu a revenit încă. Așteaptă puțin, apoi încearcă din nou.
 The installation has not started = Instalarea nu a început
 Nothing was changed on this PC. = Nu s-a schimbat nimic pe acest PC.
 The file could not be copied = Fișierul nu a putut fi copiat

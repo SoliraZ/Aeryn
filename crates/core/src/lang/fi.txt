@@ -171,6 +171,7 @@ It opens right away. = Se avautuu heti.
 Your settings, notes and lists do not change. = Asetuksesi, muistiinpanosi ja luettelosi eivät muutu.
 Smooth is still open = Smooth on yhä auki
 Quit Smooth, then try again. = Lopeta Smooth ja yritä uudelleen.
+The Windows taskbar is not back yet. Wait a moment, then try again. = Windowsin tehtäväpalkki ei ole vielä palannut. Odota hetki ja yritä uudelleen.
 The installation has not started = Asennus ei alkanut
 Nothing was changed on this PC. = Tällä tietokoneella ei muutettu mitään.
 The file could not be copied = Tiedostoa ei voitu kopioida

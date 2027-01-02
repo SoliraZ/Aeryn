@@ -25,6 +25,8 @@ pub enum Data {
 pub enum Trouble {
     /// A copy is running and does not end.
     Open,
+    /// Windows has not taken its taskbar back. What that takes is noted with the data, so nothing was removed.
+    Taskbar,
     /// The program could not be put in its place. What was there before still is.
     Copy { full: bool, why: String, file: String },
     /// Anything after that, or while removing.
@@ -130,6 +132,10 @@ impl Step {
     /// Whether the window can be closed here, by its button or with Escape.
     pub fn closes(&self) -> bool {
         !self.working() && *self != Step::Ready
+    }
+    /// It ends without the program being put in place or taken away: a copy that had to leave for it comes back.
+    pub fn undone(&self) -> bool {
+        matches!(self, Step::InstallFailed(_) | Step::RemoveFailed(Trouble::Taskbar))
     }
     /// Whether the large wing is behind it. Never where something is taken away.
     pub fn winged(&self) -> bool {

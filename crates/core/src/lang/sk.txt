@@ -172,6 +172,7 @@ It opens right away. = Hneď sa otvorí.
 Your settings, notes and lists do not change. = Vaše nastavenia, poznámky a zoznamy sa nezmenia.
 Smooth is still open = Smooth je stále otvorený
 Quit Smooth, then try again. = Ukončite Smooth a skúste to znova.
+The Windows taskbar is not back yet. Wait a moment, then try again. = Panel úloh Windows ešte nie je späť. Chvíľu počkajte a skúste to znova.
 The installation has not started = Inštalácia sa nezačala
 Nothing was changed on this PC. = Na tomto počítači sa nič nezmenilo.
 The file could not be copied = Súbor sa nepodarilo skopírovať

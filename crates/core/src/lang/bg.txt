@@ -173,6 +173,7 @@ It opens right away. = Отваря се веднага.
 Your settings, notes and lists do not change. = Настройките, бележките и списъците ти не се променят.
 Smooth is still open = Smooth все още е отворен
 Quit Smooth, then try again. = Излез от Smooth и опитай отново.
+The Windows taskbar is not back yet. Wait a moment, then try again. = Лентата на Windows още не се е върнала. Изчакай малко и опитай отново.
 The installation has not started = Инсталирането не е започнало
 Nothing was changed on this PC. = Нищо не е променено на този компютър.
 The file could not be copied = Файлът не можа да се копира

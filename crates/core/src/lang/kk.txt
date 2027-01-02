@@ -171,6 +171,7 @@ It opens right away. = Ол қазір ашылады.
 Your settings, notes and lists do not change. = Параметрлеріңіз, жазбаларыңыз бен тізімдеріңіз өзгермейді.
 Smooth is still open = Smooth әлі ашық
 Quit Smooth, then try again. = Smooth-тан шығып, қайталап көріңіз.
+The Windows taskbar is not back yet. Wait a moment, then try again. = Windows тақтасы әлі қайтып келген жоқ. Сәл күтіп, қайталап көріңіз.
 The installation has not started = Орнату басталған жоқ
 Nothing was changed on this PC. = Бұл компьютерде ештеңе өзгерген жоқ.
 The file could not be copied = Файлды көшіру мүмкін болмады

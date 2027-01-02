@@ -683,7 +683,11 @@ Installing copies the program to `ailune.setup.exe` next to its place and reads 
 new file takes the place by a change of names. A full disk is thus found out while everything still runs, and there is a whole program at any
 moment. An older version goes over a newer one only after a question, because it may not understand the settings of that.
 
-Removing gives the Windows taskbar back first, whatever comes of the rest. If the running copy does not leave, nothing is removed. The entry
+Only one of these windows works at a time, whoever opened it: a named mutex is held from the start until all is done. If a copy had to leave
+and nothing came of it, it is started again, the way it ran, when the window closes.
+
+Removing gives the Windows taskbar back first, whatever comes of the rest. What it was like before is noted in the data folder, so nothing is
+removed while that note is still there: Explorer may be down or just starting. The same goes for a running copy that does not leave. The entry
 in *Installed apps* goes last, so that it can be tried again. *Delete everything* deletes the data folder if it is the one Ailune makes itself:
 
 - never one named by `AILUNE_HOME`, which may hold anything;

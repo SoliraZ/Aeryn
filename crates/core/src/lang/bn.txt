@@ -169,6 +169,7 @@ It opens right away. = এখনই খুলছে।
 Your settings, notes and lists do not change. = তোমার সেটিংস, নোট আর তালিকা বদলাবে না।
 Smooth is still open = Smooth এখনো খোলা
 Quit Smooth, then try again. = Smooth বন্ধ করে আবার চেষ্টা করো।
+The Windows taskbar is not back yet. Wait a moment, then try again. = Windows টাস্কবার এখনও ফিরে আসেনি। একটু অপেক্ষা করে আবার চেষ্টা করো।
 The installation has not started = ইনস্টল শুরু হয়নি
 Nothing was changed on this PC. = এই PC-তে কিছুই বদলায়নি।
 The file could not be copied = ফাইলটা কপি করা গেল না

@@ -174,6 +174,7 @@ It opens right away. = S'obre de seguida.
 Your settings, notes and lists do not change. = La configuració, les notes i les llistes no canvien.
 Smooth is still open = Smooth encara és obert
 Quit Smooth, then try again. = Surt de Smooth i torna-ho a provar.
+The Windows taskbar is not back yet. Wait a moment, then try again. = La barra de Windows encara no ha tornat. Espera un moment i torna-ho a provar.
 The installation has not started = La instal·lació no ha començat
 Nothing was changed on this PC. = No s'ha canviat res en aquest PC.
 The file could not be copied = No s'ha pogut copiar el fitxer

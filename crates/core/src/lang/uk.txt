@@ -171,6 +171,7 @@ It opens right away. = Зараз відкриється.
 Your settings, notes and lists do not change. = Ваші налаштування, нотатки та списки не зміняться.
 Smooth is still open = Smooth ще відкрито
 Quit Smooth, then try again. = Вийдіть зі Smooth і спробуйте ще раз.
+The Windows taskbar is not back yet. Wait a moment, then try again. = Панель завдань Windows ще не повернулася. Трохи зачекайте і спробуйте ще раз.
 The installation has not started = Інсталяція не почалася
 Nothing was changed on this PC. = На цьому компʼютері нічого не змінено.
 The file could not be copied = Не вдалося скопіювати файл

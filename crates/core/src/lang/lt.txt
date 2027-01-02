@@ -172,6 +172,7 @@ It opens right away. = Ji tuoj atsidarys.
 Your settings, notes and lists do not change. = Tavo nustatymai, užrašai ir sąrašai nesikeičia.
 Smooth is still open = „Smooth“ vis dar atidaryta
 Quit Smooth, then try again. = Išeik iš „Smooth“ ir bandyk dar kartą.
+The Windows taskbar is not back yet. Wait a moment, then try again. = „Windows“ užduočių juosta dar nesugrįžo. Truputį palauk ir bandyk dar kartą.
 The installation has not started = Diegimas neprasidėjo
 Nothing was changed on this PC. = Šiame kompiuteryje niekas nepakeista.
 The file could not be copied = Nepavyko nukopijuoti failo

@@ -154,6 +154,7 @@ fn setup(name: &str) -> Option<Step> {
         "removed-all" => Step::Removed(Data::Deleted),
         "removed-left" => Step::Removed(Data::Left(r"C:\Users\Ada\AppData\Local\Ailune".into())),
         "not-removed" => Step::RemoveFailed(Trouble::other(&std::io::Error::from_raw_os_error(32), file)),
+        "not-removed-taskbar" => Step::RemoveFailed(Trouble::Taskbar),
         "not-removed-open" => Step::RemoveFailed(Trouble::Open),
         _ => return None,
     })

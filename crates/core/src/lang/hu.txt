@@ -167,6 +167,7 @@ It opens right away. = Rögtön megnyílik.
 Your settings, notes and lists do not change. = A beállításaid, jegyzeteid és listáid nem változnak.
 Smooth is still open = A Smooth még nyitva van
 Quit Smooth, then try again. = Lépj ki a Smooth-ból, majd próbáld újra.
+The Windows taskbar is not back yet. Wait a moment, then try again. = A Windows tálcája még nem tért vissza. Várj egy kicsit, majd próbáld újra.
 The installation has not started = A telepítés nem kezdődött el
 Nothing was changed on this PC. = Ezen a gépen semmi sem változott.
 The file could not be copied = A fájlt nem sikerült átmásolni

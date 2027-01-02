@@ -175,6 +175,7 @@ It opens right away. = سيُفتح حالًا.
 Your settings, notes and lists do not change. = لا تتغير إعداداتك وملاحظاتك وقوائمك.
 Smooth is still open = لا يزال Smooth مفتوحًا
 Quit Smooth, then try again. = اخرج من Smooth ثم أعد المحاولة.
+The Windows taskbar is not back yet. Wait a moment, then try again. = لم يعد شريط مهام Windows بعد. انتظر قليلًا ثم أعد المحاولة.
 The installation has not started = لم يبدأ التثبيت
 Nothing was changed on this PC. = لم يتغير شيء على هذا الكمبيوتر.
 The file could not be copied = تعذر نسخ الملف
