@@ -308,3 +308,6 @@ release is the one of its tag in this repository.
 
 Ailune is an independent project: not affiliated with or endorsed by the authors of Smooth, nor by Microsoft. Windows is a
 trademark of Microsoft.
+
+The licences of everything in the program are in [one file](crates/shell/res/NOTICES.txt), which the program shows under
+*Settings → About* and each release carries as `ailune-licenses.txt`.

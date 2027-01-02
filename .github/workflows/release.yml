@@ -44,8 +44,12 @@ jobs:
       - run: mkdir out && cp target/release/ailune.exe "out/$FILE" && cd out && sha256sum -t "$FILE" > "$FILE.sha256"
         env:
           FILE: ${{ matrix.file }}
+      # The licences are in the program as well. As a file they can be read without running it.
       - if: matrix.file == 'ailune.exe'
-        run: cp notes.md out
+        run: |
+          cp notes.md out
+          cp crates/shell/res/NOTICES.txt out/ailune-licenses.txt
+          cd out && sha256sum -t ailune-licenses.txt > ailune-licenses.txt.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: release-${{ matrix.file }}
@@ -84,7 +88,7 @@ jobs:
       # When a build that failed is run again, the version is out already and only gets the missing file.
       - run: |
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" out/ailune*.exe out/SHA256SUMS.txt --clobber
+            gh release upload "$TAG" out/ailune*.exe out/ailune-licenses.txt out/SHA256SUMS.txt --clobber
           else
-            gh release create "$TAG" out/ailune*.exe out/SHA256SUMS.txt --verify-tag --title "Ailune ${TAG#ailune-v}" --notes-file out/notes.md
+            gh release create "$TAG" out/ailune*.exe out/ailune-licenses.txt out/SHA256SUMS.txt --verify-tag --title "Ailune ${TAG#ailune-v}" --notes-file out/notes.md
           fi

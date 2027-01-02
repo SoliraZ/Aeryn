@@ -58,12 +58,16 @@ pub struct Release {
 
 /// The answer of `/repos/…/releases/latest`. A release that lacks anything needed to check the file is none.
 pub fn read(json: &str) -> Option<Release> {
+    read_for(json, FILE)
+}
+
+fn read_for(json: &str, program: &str) -> Option<Release> {
     let v: Value = serde_json::from_str(json).ok()?;
     let text = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").to_string();
     if ["draft", "prerelease"].iter().any(|k| v.get(k).and_then(Value::as_bool).unwrap_or(false)) {
         return None;
     }
-    let file = v.get("assets")?.as_array()?.iter().find(|a| text(a, "name") == FILE)?;
+    let file = v.get("assets")?.as_array()?.iter().find(|a| text(a, "name") == program)?;
     let digest = text(file, "digest").to_lowercase();
     let r = Release {
         version: Version::parse(text(&v, "tag_name").strip_prefix(TAG)?)?,
@@ -195,6 +199,9 @@ mod tests {
         let w = include_str!("../../../.github/workflows/release.yml");
         assert!(w.contains(&format!("tags: [\"{TAG}*\"]")));
         assert!(w.contains(&format!("file: {FILE} }}")));
+        // The licences go with the programs, and the sums cover them.
+        assert!(w.contains("sha256sum -t ailune-licenses.txt > ailune-licenses.txt.sha256"));
+        assert_eq!(w.matches("out/ailune-licenses.txt out/SHA256SUMS.txt").count(), 2, "both ways of publishing");
     }
     #[test]
     fn says_its_version() {
@@ -215,6 +222,27 @@ mod tests {
             v["assets"].as_array_mut().unwrap().insert(0, other);
         });
         assert_eq!(r.unwrap().size, 3_000_000);
+    }
+    /// A release carries more than programs. Whatever stands where in the list, each processor is offered its own.
+    #[test]
+    fn other_files_of_a_release_are_left_alone() {
+        let file = |name: &str, size: u64| {
+            serde_json::json!({
+                "name": name, "size": size, "digest": format!("sha256:{}", "ab".repeat(32)),
+                "browser_download_url": format!("https://github.com/{REPO}/releases/download/ailune-v0.3.0/{name}"),
+            })
+        };
+        let json = serde_json::json!({
+            "tag_name": "ailune-v0.3.0", "html_url": format!("https://github.com/{REPO}/releases/tag/ailune-v0.3.0"), "body": "",
+            "assets": [file("SHA256SUMS.txt", 1), file("ailune-licenses.txt", 2), file("ailune-arm64.exe", 3), file("ailune.exe", 4)],
+        })
+        .to_string();
+        for (program, size) in [("ailune.exe", 4), ("ailune-arm64.exe", 3)] {
+            let r = read_for(&json, program).unwrap();
+            assert_eq!(r.size, size);
+            assert!(r.url.ends_with(&format!("/{program}")), "{}", r.url);
+        }
+        assert_eq!(read(&json).unwrap().url.rsplit('/').next(), Some(FILE));
     }
     /// Whatever cannot be checked, or comes from somewhere else, is not offered.
     #[test]
