@@ -77,7 +77,7 @@ pub fn draw(ui: &mut Ui, p: Page) {
     ui.icon_button(head.cut_right(34.0).center(32.0, 32.0), g::CLOSE, tr("Close"), Act::Close);
     if p == Page::Licences && !finding {
         let back = head.cut_left(34.0).center(32.0, 32.0);
-        ui.icon_button(back, if ui.st.rtl { g::RIGHT } else { g::LEFT }, tr("Back"), Act::Open(What::Settings(Page::About)));
+        ui.icon_button(back, g::LEFT, tr("Back"), Act::Open(What::Settings(Page::About)));
         head.cut_left(6.0);
     }
     ui.text(if finding { tr("Find a setting") } else { page(p).1 }, head, 20.0, 600, c.text);
